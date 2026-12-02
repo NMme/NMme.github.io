@@ -12,6 +12,8 @@ Interactive exhibitions about guessing well under uncertainty.
 | Between the Glimpses | sampling and aliasing, in six rooms | https://nmme.github.io/between-the-glimpses/ |
 | The Faint Signal | signal detection: misses, false alarms and where to draw the line, in six rooms | https://nmme.github.io/the-faint-signal/ |
 
+The soft background beat is generated live in the browser by `ambient.js` (Web Audio, no audio files); each exhibition plays it in its own key, and the ♪ button turns it off.
+
 Each exhibition is one self-contained HTML file in its folder; open it in a browser to run it locally.
 Rooms can be linked directly with a hash, e.g. `grains-of-belief/#rare`.
 
