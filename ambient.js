@@ -1,7 +1,7 @@
 // Seeing Through Noise: a soft generative beat, made live with Web Audio (no audio files).
 // Each exhibition picks its own key: <script src="../ambient.js" data-root="57"></script> (MIDI note of the pad's root).
 // It starts on the visitor's first click or key press (browsers forbid sound before that) unless they turned it off.
-// The on/off choice is remembered across all exhibitions.
+// A round ♪ button in the top-right corner switches it on and off on every page; the choice is remembered across pages.
 (() => {
   const ROOT = +(document.currentScript?.dataset.root || 57);
   const KEY = "stn-sound", BPM = 86, STEP = 60 / BPM / 4, VOLUME = 0.5;
@@ -11,7 +11,7 @@
   const hz = m => 440 * 2 ** ((m - 69) / 12);
 
   let ac = null, out, delayIn, verb, padFilter, noise, timer = 0, next = 0, step = 0;
-  let on = localStorage.getItem(KEY) !== "off";
+  let wanted = localStorage.getItem(KEY) !== "off", playing = false;
 
   function build() {
     ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -96,41 +96,55 @@
 
   function start() {
     if (!ac) build();
-    ac.resume();
+    ac.resume(); playing = true; render();
     if (!timer) { next = ac.currentTime + 0.1; timer = setInterval(tick, 25); }
     out.gain.cancelScheduledValues(ac.currentTime);
     out.gain.setTargetAtTime(VOLUME, ac.currentTime, 1.2);
   }
   function stop() {
+    playing = false; render();
     if (!ac) return;
     out.gain.cancelScheduledValues(ac.currentTime);
     out.gain.setTargetAtTime(0, ac.currentTime, 0.25);
-    setTimeout(() => { if (!on) { clearInterval(timer); timer = 0; ac.suspend(); } }, 1200);
+    setTimeout(() => { if (!playing) { clearInterval(timer); timer = 0; ac.suspend(); } }, 1200);
   }
 
-  // ---------- the toggle: next to Enter on the intro, and in the room navigation ----------
+  // ---------- the corner toggle, the same on every page ----------
   const style = document.createElement("style");
-  style.textContent = ".sound-toggle[aria-pressed=false] { color: var(--dim, #8a8fa3); }";
+  style.textContent = `
+    .sound-corner {
+      position: fixed; z-index: 6; top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(12px, env(safe-area-inset-right, 0px));
+      width: 38px; height: 38px; padding: 0; border-radius: 50%; cursor: pointer;
+      font: 17px/1 "IBM Plex Mono", ui-monospace, monospace; color: #8a8fa3;
+      background: rgba(11, 13, 20, .7); border: 1px solid rgba(233, 228, 218, .18); backdrop-filter: blur(6px);
+      transition: color .3s, border-color .3s;
+    }
+    .sound-corner:hover { border-color: #e9e4da; }
+    .sound-corner[aria-pressed="true"] { color: #ffaa5a; border-color: rgba(255, 170, 90, .6); }
+    .sound-corner[aria-pressed="false"]::after { content: ""; position: absolute; left: 9px; right: 9px; top: 50%; border-top: 1px solid currentColor; transform: rotate(-40deg); }
+    .sound-corner:focus-visible { outline: 2px solid #ffaa5a; outline-offset: 3px; }`;
   document.head.appendChild(style);
-  const buttons = [];
-  function makeButton() {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "btn sound-toggle";
-    b.addEventListener("click", e => { e.stopPropagation(); set(!on); });
-    buttons.push(b); return b;
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "sound-corner"; button.textContent = "♪";
+  button.addEventListener("click", () => {
+    wanted = !playing; localStorage.setItem(KEY, wanted ? "on" : "off");
+    wanted ? start() : stop();
+  });
+  document.body.appendChild(button);
+  function render() {
+    button.setAttribute("aria-pressed", String(playing));
+    button.setAttribute("aria-label", "Music");
+    button.title = playing ? "Music on. Click to turn it off." : "Music off. Click to turn it on.";
   }
-  function render() { for (const b of buttons) { b.textContent = on ? "♪ on" : "♪ off"; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-label", "Music"); b.title = on ? "Turn the music off" : "Turn the music on"; } }
-  function set(v) {
-    on = v; localStorage.setItem(KEY, on ? "on" : "off"); render();
-    on ? start() : stop();
-  }
-  document.querySelector(".intro .btn")?.after(makeButton());
-  document.querySelector(".nav .actions")?.prepend(makeButton());
   render();
 
-  // first gesture anywhere starts the music (if it's on)
-  const first = () => { removeEventListener("click", first, true); removeEventListener("keydown", first, true); if (on) start(); };
+  // the first click or key press anywhere else starts the music, unless the visitor turned it off before
+  const first = e => {
+    if (e.target === button) return;
+    removeEventListener("click", first, true); removeEventListener("keydown", first, true);
+    if (wanted && !playing) start();
+  };
   addEventListener("click", first, true);
   addEventListener("keydown", first, true);
-  document.addEventListener("visibilitychange", () => { if (!ac || !on) return; document.hidden ? ac.suspend() : ac.resume(); });
+  document.addEventListener("visibilitychange", () => { if (!ac || !playing) return; document.hidden ? ac.suspend() : ac.resume(); });
 })();
