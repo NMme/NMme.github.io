@@ -10,6 +10,7 @@ Interactive exhibitions about guessing well under uncertainty.
 | Grains of Belief | Bayesian probability, in six rooms | https://nmme.github.io/grains-of-belief/ |
 | Coincidences | what randomness really looks like, in six rooms | https://nmme.github.io/coincidences/ |
 | Between the Glimpses | sampling and aliasing, in six rooms | https://nmme.github.io/between-the-glimpses/ |
+| The Faint Signal | signal detection: misses, false alarms and where to draw the line, in six rooms | https://nmme.github.io/the-faint-signal/ |
 
 Each exhibition is one self-contained HTML file in its folder; open it in a browser to run it locally.
 Rooms can be linked directly with a hash, e.g. `grains-of-belief/#rare`.

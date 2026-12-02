@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Faint Signal</title>
+<meta name="description" content="An exhibition in six rooms about deciding whether something is there: misses, false alarms, and where to draw the line.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one full-bleed canvas per room; caption + control card top-left, room navigation along the bottom.
+     Colour carries meaning in every room: chalk = static / evidence, warm = something is there, blue = nothing is there.
+     Single dark look by choice; sister piece to the other exhibitions in "Seeing Through Noise". */
+  :root {
+    --ink: #0b0d14;
+    --chalk: #e9e4da;
+    --dim: #8a8fa3;
+    --warm: #ffaa5a;
+    --cool: #6eaaff;
+    --line: rgba(233, 228, 218, 0.18);
+    --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--ink); color: var(--chalk); overflow: hidden; font-family: var(--mono); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  #veil { position: fixed; inset: 0; z-index: 5; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+  #veil.on { opacity: 1; }
+
+  .caption {
+    position: fixed; z-index: 2; top: 0; left: 0; box-sizing: border-box; width: min(44vw, 560px); max-height: calc(100% - 70px); overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 18px) 18px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    background: rgba(11, 13, 20, .76); backdrop-filter: blur(8px); border-bottom-right-radius: 14px;
+    display: grid; gap: 10px;
+  }
+  .num { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .caption h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; }
+  .caption h2 em, .intro h1 em, .epilogue h2 em { color: var(--warm); }
+  .caption p.line {
+    margin: 0; font-family: var(--display); font-size: clamp(1.05rem, 2.3vw, 1.25rem); line-height: 1.35; text-wrap: pretty;
+    opacity: 0; transform: translateY(4px); transition: opacity 1.4s ease, transform 1.4s ease;
+  }
+  .caption p.line.show { opacity: 1; transform: none; }
+  .caption p.hint { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+
+  .play { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .play .q { margin: 0; font-family: var(--display); font-size: 1.12rem; line-height: 1.35; color: var(--chalk); }
+  .play .q b, .play .result b { color: var(--warm); font-weight: 400; }
+  .play .q i, .play .result i { color: var(--cool); font-style: normal; }
+  .slider { display: flex; align-items: center; gap: 12px; }
+  .slider input { flex: 1; min-width: 0; accent-color: var(--warm); }
+  .slider output { min-width: 9ch; text-align: right; font-size: 13px; color: var(--warm); font-variant-numeric: tabular-nums; }
+  .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+  .play .result { margin: 0; font-family: var(--display); font-size: 1.08rem; line-height: 1.35; color: var(--chalk); min-height: 1.35em; }
+
+  .nav {
+    position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; pointer-events: none;
+    padding-block: 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .nav > * { pointer-events: auto; }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dots button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--dim); background: transparent; cursor: pointer; }
+  .dots button[aria-current="true"] { background: var(--chalk); border-color: var(--chalk); }
+  .dots button:focus-visible, .btn:focus-visible, .rooms-link:focus-visible, .slider input:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 12px; color: var(--chalk); background: rgba(11, 13, 20, .6);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 13px; cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .btn:hover { border-color: var(--chalk); }
+  .btn.primary { border-color: var(--warm); color: var(--warm); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .play .btn { justify-self: start; }
+
+  .intro {
+    position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; text-align: center; gap: 22px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .intro h1, .intro p { text-shadow: 0 0 6px var(--ink), 0 0 18px var(--ink), 0 0 30px var(--ink); }
+  .intro .btn { pointer-events: auto; font-size: 13px; padding: 10px 18px; }
+  .intro h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 10vw, 6rem); line-height: .92; text-wrap: balance; }
+  .intro p { margin: 0; max-width: 30rem; font-family: var(--display); font-size: clamp(1.1rem, 2.6vw, 1.35rem); line-height: 1.35; color: var(--dim); }
+
+  .epilogue {
+    position: fixed; inset: 0; z-index: 2; overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 7vh) 120px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+  }
+  .epilogue .inner { max-width: 44rem; margin: 0 auto; display: grid; gap: 28px; padding: 24px; background: rgba(11, 13, 20, .84); border-radius: 14px; }
+  .epilogue h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; text-wrap: balance; }
+  .epilogue .inner > p { margin: 0; font-family: var(--display); font-size: 1.25rem; line-height: 1.4; color: var(--dim); }
+  .epilogue .inner > p a { color: var(--warm); }
+  .eqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .eqs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 28px; align-items: baseline; padding-top: 18px; border-top: 1px solid var(--line); }
+  .eqs .math { font-family: var(--display); font-style: italic; font-size: clamp(1.2rem, 2.8vw, 1.55rem); overflow-x: auto; }
+  .eqs .math .op { font-style: normal; color: var(--dim); }
+  .eqs .gloss { font-family: var(--display); font-size: 1.15rem; line-height: 1.35; }
+  .eqs .gloss small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .rooms-link { font: inherit; color: var(--warm); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .score { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
+  .score h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.6rem; }
+  .score p { margin: 0; font-family: var(--display); font-size: 1.1rem; line-height: 1.4; }
+  .score ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-family: var(--display); font-size: 1.1rem; line-height: 1.35; }
+  .score ul span { display: block; font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
+  .score b { color: var(--warm); font-weight: 400; }
+  @media (max-width: 819px) {
+    .caption { width: auto; right: 0; max-height: 47%; border-bottom-right-radius: 0; gap: 8px; }
+    /* on phones the task replaces the second caption line and the hint, so the card fits above the stage */
+    .caption:has(.play:not([hidden])) :is(#c2, #chint) { display: none; }
+    .caption h2 { font-size: 1.9rem; }
+  }
+  @media (max-width: 640px) {
+    .eqs li { grid-template-columns: minmax(0, 1fr); }
+    .epilogue .inner { padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #veil, .caption p.line { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+
+<section class="intro" id="intro">
+  <h1>The Faint <em>Signal</em></h1>
+  <p>An exhibition in six rooms about one question asked in the dark: is something there? Every answer can be wrong in two ways.</p>
+  <button class="btn primary" id="begin" type="button">Enter</button>
+</section>
+
+<section class="caption" id="caption" hidden aria-live="polite">
+  <div class="num" id="cnum"></div>
+  <h2 id="ctitle"></h2>
+  <p class="line" id="c1"></p>
+  <p class="line" id="c2"></p>
+  <p class="line hint" id="chint"></p>
+  <div class="play" id="play" hidden>
+    <p class="q" id="q"></p>
+    <div class="choices" id="choices"></div>
+    <div class="slider" id="sliderRow">
+      <input type="range" id="slide" min="0" max="100" step="1" value="50" aria-label="Value">
+      <output id="sv" for="slide">50</output>
+    </div>
+    <p class="result" id="result"></p>
+    <button class="btn primary" id="act" type="button">Reveal</button>
+  </div>
+</section>
+
+<section class="epilogue" id="epilogue" hidden>
+  <div class="inner">
+    <div class="num">Epilogue</div>
+    <h2>There is always <em>a line</em></h2>
+    <p>Six rooms, one decision made over and over. Noise never goes away, so you draw a line somewhere and accept the mistakes it brings. The only question is which mistakes.</p>
+    <div class="score" id="score"></div>
+    <ol class="eqs">
+      <li><div class="math">hit · miss · false alarm · correct quiet</div>
+        <div class="gloss">Every answer in the dark can go wrong in two ways. Fewer of one means more of the other.<small><button class="rooms-link" data-go="star" type="button">I A dim star</button></small></div></li>
+      <li><div class="math">best line <span class="op">=</span> where the hills cross</div>
+        <div class="gloss">When both mistakes cost the same and both answers are equally likely, say "there" wherever "there" is the likelier story.<small><button class="rooms-link" data-go="hills" type="button">II Two hills</button></small></div></li>
+      <li><div class="math">line <span class="op">=</span> d′/2 <span class="op">+</span> ln β / d′</div>
+        <div class="gloss">β weighs the empty looks and the cost of a false alarm against the signals and the cost of a miss. Costly misses pull the line down; rare signals push it up.<small><button class="rooms-link" data-go="costs" type="button">III What a mistake costs</button> · <button class="rooms-link" data-go="rare" type="button">IV Rare birds</button></small></div></li>
+      <li><div class="math">one line <span class="op">=</span> one point on the curve</div>
+        <div class="gloss">Moving the line only slides you along the curve. To do better everywhere, the hills have to move apart.<small><button class="rooms-link" data-go="curve" type="button">V The curve</button></small></div></li>
+      <li><div class="math">d′ <span class="op">grows like</span> √looks</div>
+        <div class="gloss">Look again and average: the noise shrinks, the hills narrow, the line matters less.<small><button class="rooms-link" data-go="again" type="button">VI Look again</button></small></div></li>
+    </ol>
+    <p>Sister exhibitions: <a href="https://nmme.github.io/the-patient-guess/">The Patient Guess</a>, <a href="https://nmme.github.io/grains-of-belief/">Grains of Belief</a>, <a href="https://nmme.github.io/coincidences/">Coincidences</a> and <a href="https://nmme.github.io/between-the-glimpses/">Between the Glimpses</a>. All are part of <a href="https://nmme.github.io/">Seeing Through Noise</a>.</p>
+  </div>
+</section>
+
+<nav class="nav" id="nav" hidden>
+  <div class="dots" id="dots" aria-label="Rooms"></div>
+  <div class="actions">
+    <button class="btn" id="prev" type="button">Back</button>
+    <button class="btn primary" id="next" type="button">Next room</button>
+  </div>
+</nav>
+
+<div id="veil"></div>
+
+<script>
+// ================= basics =================
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+const WARM = [255, 170, 90], COOL = [110, 170, 255], CHALK = [233, 228, 218];
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, a).toFixed(3)})`;
+const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// standard normal: density and cumulative (Abramowitz–Stegun 7.1.26, error < 2e-7)
+const pdf = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+const Phi = z => { const t = 1 / (1 + 0.3275911 * Math.abs(z) / Math.SQRT2), e = 1 - t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z / 2); return z >= 0 ? (1 + e) / 2 : (1 - e) / 2; };
+const pct = p => `${Math.round(p * 100)}%`;
+// The stage is the part of the screen the caption card doesn't cover: right of it on wide screens, below it on narrow ones.
+const WIDE = 820, NAV = 64;
+const STAGE = () => W >= WIDE ? [Math.min(W * 0.44, 560), 0, W, H - NAV] : [0, H * 0.47, W, H - NAV];
+const S = () => { const [x0, y0, x1, y1] = STAGE(); return Math.min(x1 - x0, y1 - y0) * 0.4; };
+const CTR = () => { const [x0, y0, x1, y1] = STAGE(); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+const toScreen = p => { const c = CTR(), s = S(); return [c[0] + s * p[0], c[1] + s * p[1]]; };
+const RX = () => { const [x0, , x1] = STAGE(); return Math.min(1.8, (x1 - x0) / 2 / S() * 0.88); };
+const RY = () => { const [, y0, , y1] = STAGE(); return Math.min(1.25, (y1 - y0) / 2 / S() * 0.8); };
+
+let current = null, relayout = 0;
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  const widthChanged = W !== innerWidth;
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  // rooms lay out on enter; start the room over when the width changes (rotation), not when a phone's URL bar slides
+  if (widthChanged && current) { clearTimeout(relayout); relayout = setTimeout(() => current.enter(), 200); }
+}
+addEventListener("resize", resize);
+
+const scores = [];   // one entry per decision, summarised in the epilogue
+
+// ================= drawing =================
+function label(text, p, col = CHALK, size = 18, alpha = 0.9, align = "center") {
+  const q = toScreen(p);
+  ctx.font = `${size}px "Instrument Serif", Georgia, serif`; ctx.textAlign = align; ctx.fillStyle = rgba(col, alpha);
+  ctx.fillText(text, q[0], q[1]);
+}
+function line(a, b, col, alpha, w = 1, dash = null) {
+  const p = toScreen(a), q = toScreen(b);
+  ctx.strokeStyle = rgba(col, alpha); ctx.lineWidth = w; ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); ctx.setLineDash([]);
+}
+function dot(p, col, alpha, r = 4) { const q = toScreen(p); ctx.fillStyle = rgba(col, alpha); ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); }
+
+// Static: a small offscreen field of noise, scaled up softly. A star is a faint gaussian bump at (sx, sy).
+function staticField(w, h) {
+  const oc = document.createElement("canvas"); oc.width = w; oc.height = h;
+  const oct = oc.getContext("2d"), img = oct.createImageData(w, h);
+  return {
+    canvas: oc,
+    fill({ sigma = 0.18, mean = 0.32, star = 0, sx = w / 2, sy = h / 2, r = 3 } = {}) {
+      const d = img.data;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const b = mean + sigma * randn() + star * Math.exp(-((x - sx) ** 2 + (y - sy) ** 2) / (2 * r * r));
+        const v = Math.max(0, Math.min(1, b)), i = 4 * (y * w + x);
+        d[i] = 11 + (233 - 11) * v; d[i + 1] = 13 + (228 - 13) * v; d[i + 2] = 20 + (218 - 20) * v; d[i + 3] = 255;
+      }
+      oct.putImageData(img, 0, 0);
+    },
+  };
+}
+
+// Two hills of evidence: "nothing" (blue, centred at 0) and "something" (warm, centred at d), both with spread sd.
+// Hills are weighted by how often each happens, so a rare signal makes a small hill.
+function drawHills({ d, sd = 1, pS = 0.5, c = null, best = null, z0, z1, base, top, x0 = -RX(), x1 = RX(), names = ["nothing", "a star"], shade = true }) {
+  const X = z => x0 + (x1 - x0) * (z - z0) / (z1 - z0);
+  const peak = Math.max((1 - pS), pS) * pdf(0) / sd, Y = v => base - (base - top) * v / peak;
+  const hills = [[0, 1 - pS, COOL, names[0]], [d, pS, WARM, names[1]]];
+  for (const [mu, w, col, name] of hills) {
+    const f = z => w * pdf((z - mu) / sd) / sd;
+    // shaded mistakes: blue right of the line (false alarms), warm left of it (misses)
+    if (shade && c !== null) {
+      const from = mu === 0 ? c : z0, to = mu === 0 ? z1 : c;
+      if (to > from) {
+        ctx.fillStyle = rgba(col, 0.28); ctx.beginPath(); ctx.moveTo(...toScreen([X(from), base]));
+        for (let i = 0; i <= 120; i++) { const z = from + (to - from) * i / 120; ctx.lineTo(...toScreen([X(z), Y(f(z))])); }
+        ctx.lineTo(...toScreen([X(to), base])); ctx.closePath(); ctx.fill();
+      }
+    }
+    ctx.strokeStyle = rgba(col, 0.95); ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i <= 300; i++) { const z = z0 + (z1 - z0) * i / 300, q = toScreen([X(z), Y(f(z))]); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }
+    ctx.stroke();
+    label(name, [X(mu), Y(f(mu)) - 0.06], col, 16);
+  }
+  line([x0, base], [x1, base], CHALK, 0.3);
+  if (best !== null) { line([X(best), base], [X(best), top - 0.05], CHALK, 0.8, 1.5, [5, 5]); label("best line", [X(best), top - 0.1], CHALK, 15, 0.8); }
+  if (c !== null) {
+    line([X(c), base + 0.02], [X(c), top - 0.1], CHALK, 0.95, 2);
+    label("← “nothing”", [X(c) - 0.04, base + 0.12], COOL, 15, 0.9, "right");
+    label("“there!” →", [X(c) + 0.04, base + 0.12], WARM, 15, 0.9, "left");
+  }
+  return X;
+}
+
+// ================= the control card =================
+let fmt = v => v;
+function ui({ q, choices, slider, act, result } = {}) {
+  $("play").hidden = false;
+  if (q !== undefined) $("q").innerHTML = q;
+  if (choices !== undefined) {
+    $("choices").hidden = !choices;
+    $("choices").innerHTML = "";
+    (choices || []).forEach((c, i) => {
+      const b = document.createElement("button");
+      b.className = "btn"; b.type = "button"; b.textContent = c;
+      b.addEventListener("click", () => current?.choose?.(i));
+      $("choices").appendChild(b);
+    });
+  }
+  if (slider !== undefined) {
+    $("sliderRow").hidden = !slider;
+    if (slider) {
+      const s = $("slide");
+      s.min = slider.min; s.max = slider.max; s.step = slider.step ?? 1; s.value = slider.value;
+      fmt = slider.fmt || (v => v);
+      s.setAttribute("aria-label", slider.label); $("sv").textContent = fmt(+s.value);
+    }
+  }
+  if (act !== undefined) { $("act").hidden = !act; if (act) $("act").textContent = act; }
+  if (result !== undefined) $("result").innerHTML = result;
+}
+const slideValue = () => +$("slide").value;
+$("slide").addEventListener("input", () => { $("sv").textContent = fmt(slideValue()); current?.input?.(slideValue()); });
+
+// ================= I · A dim star: looking in static =================
+const starRoom = (() => {
+  const TRIALS = 12, LOOK = 84, G = 56;
+  const field = staticField(G, G);
+  let trials, i, phase, n, amp, tally, said;
+  const box = () => { const s = Math.min(RX(), RY()) * 0.95; return [-s, -s + 0.02, 2 * s]; };
+  function next() {
+    phase = "look"; n = 0; said = null;
+    ui({ q: `Look ${i + 1} of ${TRIALS}. <b>Watch the ring.</b>`, choices: null, slider: null, act: null, result: "" });
+  }
+  return {
+    enter() {
+      trials = shuffle([...Array(TRIALS / 2).fill(true), ...Array(TRIALS / 2).fill(false)]);
+      i = 0; amp = 0.16; tally = { hit: 0, miss: 0, fa: 0, cr: 0 }; next();
+    },
+    choose(k) {
+      if (phase !== "ask") return;
+      said = k === 0; const there = trials[i];
+      const kind = there ? (said ? "hit" : "miss") : (said ? "fa" : "cr");
+      tally[kind]++;
+      amp *= said === there ? 0.88 : 1.25;   // a staircase keeps it hard for everyone
+      amp = Math.min(0.5, Math.max(0.05, amp));
+      phase = "told";
+      const words = { hit: "<b>A hit.</b> There was a star.", miss: "<b>A miss.</b> There was a star, too faint to trust.", fa: "<i>A false alarm.</i> There was nothing, only static.", cr: "<i>Correctly quiet.</i> There was nothing." };
+      ui({ q: words[kind], choices: null, act: ++i < TRIALS ? "Next look" : "See your answers" });
+    },
+    act() {
+      if (phase === "told" && i < TRIALS) return next();
+      if (phase === "told") {
+        phase = "done"; scores.push({ room: "star", ...tally });
+        ui({ q: `<b>${tally.hit}</b> hits, <b>${tally.miss}</b> misses, <i>${tally.fa}</i> false alarms, <i>${tally.cr}</i> correctly quiet.`,
+             result: "Two kinds of mistakes. Say “there” more easily and you miss less but raise more false alarms. Be strict and it flips. The next rooms are about where to draw that line.",
+             act: "Look again" });
+      } else if (phase === "done") this.enter();
+    },
+    frame() {
+      n++;
+      const [x0, y0, s] = box(), p = toScreen([x0, y0]), px = s * S();
+      if (phase === "look") {
+        if (n % 4 === 1) field.fill({ star: trials[i] ? amp : 0 });
+        ctx.imageSmoothingEnabled = true; ctx.drawImage(field.canvas, p[0], p[1], px, px);
+        if (n >= LOOK) { phase = "ask"; ui({ q: `Look ${i + 1} of ${TRIALS}. <b>Was there a star in the ring?</b>`, choices: ["A star", "Nothing"] }); }
+      } else if (phase === "ask" || phase === "told") {
+        ctx.globalAlpha = phase === "ask" ? 0.25 : 0.15; ctx.drawImage(field.canvas, p[0], p[1], px, px); ctx.globalAlpha = 1;
+      }
+      const c = [x0 + s / 2, y0 + s / 2], ringCol = phase === "told" ? (trials[i - 1] ? WARM : COOL) : CHALK;
+      ctx.strokeStyle = rgba(ringCol, phase === "told" ? 0.9 : 0.35); ctx.lineWidth = 1.5;
+      const q = toScreen(c); ctx.beginPath(); ctx.arc(q[0], q[1], s * S() * 0.16, 0, 7); ctx.stroke();
+      if (phase === "done") {
+        // the two-by-two table of what happened
+        const cells = [["hits", tally.hit, WARM, 0, 0], ["misses", tally.miss, WARM, 1, 0], ["false alarms", tally.fa, COOL, 0, 1], ["correctly quiet", tally.cr, COOL, 1, 1]];
+        ctx.fillStyle = rgba([11, 13, 20], 0.85); const a = toScreen([x0, y0]); ctx.fillRect(a[0], a[1], px, px);
+        for (const [name, v, col, cx, cy] of cells) {
+          const m = [x0 + s * (0.25 + cx / 2), y0 + s * (0.25 + cy / 2)];
+          label(String(v), [m[0], m[1] + 0.05], col, 54, 0.95);
+          label(name, [m[0], m[1] + 0.17], col, 15, 0.8);
+        }
+        label("you said “a star”", [x0 + s / 4, y0 - 0.03], CHALK, 14, 0.6); label("you said “nothing”", [x0 + 3 * s / 4, y0 - 0.03], CHALK, 14, 0.6);
+        label("a star was there", [x0 + 0.03, y0 + 0.06], WARM, 14, 0.7, "left"); label("nothing was there", [x0 + 0.03, y0 + s / 2 + 0.08], COOL, 14, 0.7, "left");
+        line([x0 + s / 2, y0 + 0.05], [x0 + s / 2, y0 + s - 0.05], CHALK, 0.2); line([x0 + 0.05, y0 + s / 2], [x0 + s - 0.05, y0 + s / 2], CHALK, 0.2);
+      }
+    },
+  };
+})();
+
+// ================= II–IV · the hills: where to draw the line =================
+// One engine, three situations: equal stakes, costly misses, rare signals.
+function hillRoom({ id, d, pS, cMiss, cFA, names, caught, raised, start, q, story, unit = "mistakes" }) {
+  const z0 = -3.3, z1 = d + 3.3;
+  const best = d / 2 + Math.log(((1 - pS) * cFA) / (pS * cMiss)) / d;
+  const rates = c => ({ hit: 1 - Phi(c - d), fa: 1 - Phi(c) });
+  const cost = c => { const r = rates(c); return 100 * (pS * (1 - r.hit) * cMiss + (1 - pS) * r.fa * cFA); };
+  let c, phase;
+  const geo = () => ({ base: RY() * 0.85, top: -RY() * 0.55 });
+  function describe() {
+    const r = rates(c);
+    return `${caught}: <b>${pct(r.hit)}</b>. ${raised}: <i>${pct(r.fa)}</i>. ${unit === "cost" ? `Cost: <b>${cost(c).toFixed(0)}</b> per 100 looks.` : `Mistakes: <b>${cost(c).toFixed(0)}</b> per 100 looks.`}`;
+  }
+  return {
+    enter() {
+      c = start; phase = "guess";
+      ui({ q, choices: null, slider: { min: z0 + 0.5, max: z1 - 0.5, step: 0.01, value: c, label: "Where to draw the line", fmt: () => "move the line" }, act: "Lock in my line", result: describe() });
+    },
+    input(v) { c = v; ui({ result: describe() }); },
+    act() {
+      if (phase !== "guess") return;
+      phase = "shown";
+      const mine = cost(c), low = cost(best);
+      scores.push({ room: id, mine, best: low });
+      ui({ q: unit === "cost" ? `Your line costs <b>${mine.toFixed(0)}</b> per 100 looks. The best line costs <b>${low.toFixed(0)}</b>. ${story}` : `Your line makes <b>${mine.toFixed(0)}</b> mistakes per 100 looks. The best line makes <b>${low.toFixed(0)}</b>. ${story}`, act: null });
+    },
+    frame() {
+      const { base, top } = geo();
+      drawHills({ d, pS, c, best: phase === "shown" ? best : null, z0, z1, base, top, names });
+    },
+  };
+}
+const hillsRoom = hillRoom({
+  id: "hills", d: 1.5, pS: 0.5, cMiss: 1, cFA: 1, names: ["empty sky", "a star"], caught: "Stars caught", raised: "False alarms on empty sky", start: 2.6,
+  q: "Every look gives a brightness. Empty sky (blue) and a star (warm) make overlapping hills. Above your line you say “there!”. <b>Put the line where you make the fewest mistakes.</b>",
+  story: "With equal stakes the best line sits where the hills cross: left of it, empty sky is the likelier story; right of it, a star." });
+const costsRoom = hillRoom({
+  id: "costs", d: 1.5, pS: 0.5, cMiss: 10, cFA: 1, names: ["burnt toast", "a fire"], caught: "Fires caught", raised: "Alarms for toast", start: 1.6, unit: "cost",
+  q: "A smoke alarm. A false alarm for burnt toast costs 1. Missing a fire costs 10. <b>Where should the alarm draw its line?</b>",
+  story: "Far to the left: when a miss is ten times worse, you accept many false alarms to catch almost every fire. That's why smoke alarms go off for toast." });
+const rareRoom = hillRoom({
+  id: "rare", d: 1.5, pS: 0.1, cMiss: 1, cFA: 1, names: ["a common bird", "the rare bird"], caught: "Rare birds called", raised: "Common birds called rare", start: 0.4,
+  q: "Birdwatching. Only one bird in ten is the rare one, so its hill is small. Each mistake costs the same. <b>Where do you draw the line?</b>",
+  story: "Far to the right: when the rare bird is rare, most “maybe” sightings are common birds. You only call it when the evidence is strong, like the base rates in Grains of Belief." });
+
+// ================= V · The curve: every line is one point =================
+const curveRoom = (() => {
+  const DS = [1.5, 2.5, 0.6, 1];
+  let k, c, phase, seenD;
+  const d = () => DS[k];
+  const truth = () => 1 - Phi(1.2816 - d());   // hits allowed by 10% false alarms
+  function geo() {
+    const s = Math.min(RY() * 0.95 - 0.1, RX() * 0.9);
+    return { hills: { base: -0.12, top: -RY() * 0.72 }, sq: [-s / 2, 0.22, s] };
+  }
+  function describe() {
+    const hit = 1 - Phi(c - d()), fa = 1 - Phi(c);
+    return `Hills ${d().toFixed(1)} apart. This line catches <b>${pct(hit)}</b> of the stars and raises <i>${pct(fa)}</i> false alarms.`;
+  }
+  return {
+    enter() {
+      k = 0; c = 1.2816; phase = "guess"; seenD = new Set([DS[0]]);
+      ui({ q: "Every line gives a pair of numbers: stars caught and false alarms. <b>If you can afford at most 10 false alarms per 100 empty looks, how many stars can you catch?</b>",
+           choices: null, slider: { min: 0, max: 100, step: 1, value: 50, label: "Stars caught, in percent", fmt: v => v + "%" }, act: "Reveal", result: "" });
+    },
+    input(v) { if (phase === "explore") { c = v; ui({ result: describe() }); } },
+    act() {
+      if (phase === "guess") {
+        const g = slideValue(); scores.push({ room: "curve", guess: g, truth: truth() * 100 });
+        phase = "explore";
+        ui({ q: `<b>${pct(truth())}</b>. You guessed ${g}%. Moving the line only slides you along the curve: catch more stars and you pay in false alarms. The only way up and to the left is to move the hills apart.`,
+             slider: { min: -2.5, max: 4.5, step: 0.01, value: c, label: "Where to draw the line", fmt: () => "move the line" }, act: "Move the hills", result: describe() });
+      } else { k = (k + 1) % DS.length; seenD.add(d()); ui({ result: describe() }); }
+    },
+    frame() {
+      const g = geo(), [sx, sy, s] = g.sq;
+      drawHills({ d: d(), c: phase === "explore" ? c : 1.2816, z0: -3.3, z1: 4.8, ...g.hills, shade: true, names: ["nothing", "a star"] });
+      // the curve: false alarms →, hits ↑
+      const P = (fa, hit) => [sx + s * fa, sy + s * (1 - hit)];
+      ctx.strokeStyle = rgba(CHALK, 0.3); ctx.lineWidth = 1; const a = toScreen([sx, sy]); ctx.strokeRect(a[0], a[1], s * S(), s * S());
+      line(P(0, 0), P(1, 1), CHALK, 0.3, 1, [4, 4]);
+      label("false alarms →", [sx + s, sy + s + 0.1], COOL, 14, 0.8, "right");
+      label("stars caught ↑", [sx, sy - 0.03], WARM, 14, 0.8, "left");
+      if (phase === "explore") {
+        for (const dd of seenD) {
+          ctx.strokeStyle = rgba(WARM, dd === d() ? 0.95 : 0.25); ctx.lineWidth = dd === d() ? 2 : 1; ctx.beginPath();
+          for (let i = 0; i <= 200; i++) { const cc = 6 - 9.5 * i / 200, q = toScreen(P(1 - Phi(cc), 1 - Phi(cc - dd))); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }
+          ctx.stroke();
+        }
+        dot(P(1 - Phi(c), 1 - Phi(c - d())), CHALK, 1, 6);
+        line(P(0.1, 0), P(0.1, 1), COOL, 0.35, 1, [3, 4]);
+      }
+    },
+  };
+})();
+
+// ================= VI · Look again: averaging narrows the hills =================
+const againRoom = (() => {
+  const D = 1;
+  let looks, phase;
+  const err = m => 100 * Phi(-D * Math.sqrt(m) / 2);
+  function describe() { return `${looks} look${looks === 1 ? "" : "s"}, averaged. At the best line: <b>${err(looks).toFixed(1)}</b> mistakes per 100.`; }
+  return {
+    enter() {
+      looks = 1; phase = "guess";
+      ui({ q: `These hills are close: with one look, even the best line makes <b>${err(1).toFixed(0)}</b> mistakes per 100. Now you look <b>four times</b> and average. How many mistakes now?`,
+           choices: null, slider: { min: 0, max: 50, step: 1, value: 25, label: "Mistakes per 100 with four looks", fmt: v => v + " per 100" }, act: "Reveal", result: "" });
+    },
+    input(v) { if (phase === "explore") { looks = v; ui({ result: describe() }); } },
+    act() {
+      if (phase !== "guess") return;
+      const g = slideValue(); scores.push({ room: "again", guess: g, truth: err(4) });
+      phase = "explore"; looks = 4;
+      ui({ q: `<b>${err(4).toFixed(0)}</b>. You guessed ${g}. Averaging four looks halves the noise, because noise shrinks like √looks. The hills keep their place but get narrower, so they overlap less.`,
+           slider: { min: 1, max: 25, step: 1, value: 4, label: "Number of looks", fmt: v => `${v} look${v === 1 ? "" : "s"}` }, act: null, result: describe() });
+    },
+    frame() {
+      drawHills({ d: D, sd: 1 / Math.sqrt(looks), c: D / 2, z0: -2.6, z1: 3.6, base: RY() * 0.85, top: -RY() * 0.55, names: ["nothing", "a star"] });
+    },
+  };
+})();
+
+// ================= intro and epilogue backdrops =================
+// Static fills the screen; now and then a faint star sits in it, and is gone again.
+function staticBackdrop(alpha) {
+  let f, n = 0, star = null, fw, fh;
+  return {
+    enter() { n = 0; star = null; fw = 96; fh = Math.max(20, Math.round(96 * H / W)); f = staticField(fw, fh); },
+    frame() {
+      n++;
+      if (n % 240 === 0) star = Math.random() < 0.6 ? [10 + Math.random() * (fw - 20), 8 + Math.random() * (fh - 16)] : null;
+      if (n % 5 === 1 || n === 1) f.fill({ sigma: 0.12, mean: 0.12, star: star ? 0.22 : 0, sx: star?.[0], sy: star?.[1], r: 2.5 });
+      ctx.globalAlpha = alpha; ctx.imageSmoothingEnabled = true; ctx.drawImage(f.canvas, 0, 0, W, H); ctx.globalAlpha = 1;
+    },
+  };
+}
+const introRoom = staticBackdrop(reduceMotion ? 0.5 : 0.85);
+const epilogueRoom = (() => {
+  const bg = staticBackdrop(0.7);
+  return {
+    frame: bg.frame,
+    enter() {
+      bg.enter();
+      const by = r => scores.filter(s => s.room === r), items = [];
+      const st = by("star"); if (st.length) { const t = st[st.length - 1]; items.push(["A dim star", `<b>${t.hit}</b> hits, ${t.miss} misses, ${t.fa} false alarms, ${t.cr} correctly quiet.`]); }
+      for (const [id, name] of [["hills", "Two hills"], ["costs", "What a mistake costs"], ["rare", "Rare birds"]]) {
+        const h = by(id); if (h.length) items.push([name, `Your line: <b>${h[0].mine.toFixed(0)}</b> per 100 looks. The best: ${h[0].best.toFixed(0)}.`]);
+      }
+      const cu = by("curve"); if (cu.length) items.push(["The curve", `You guessed <b>${cu[0].guess}%</b> of stars at 10% false alarms. It was ${cu[0].truth.toFixed(0)}%.`]);
+      const ag = by("again"); if (ag.length) items.push(["Look again", `You guessed <b>${ag[0].guess}</b> mistakes per 100 with four looks. It was ${ag[0].truth.toFixed(0)}.`]);
+      $("score").innerHTML = items.length
+        ? `<h3>Your lines</h3><ul>${items.map(([t, s]) => `<li><span>${t}</span>${s}</li>`).join("")}</ul>`
+        : `<h3>Your lines</h3><p>You didn't decide anything yet. Go back and try a few rooms: the point is to feel where your line sits.</p>`;
+    },
+  };
+})();
+
+// ================= the exhibition =================
+const ROOMS = [
+  { id: "", room: introRoom, intro: true },
+  { id: "star", num: "Room I", title: "A dim star", room: starRoom,
+    lines: ["Static, like a night sky through a bad telescope. Sometimes a faint star sits in the ring. Sometimes there's nothing.",
+            "You'll get twelve looks. Say what you saw. The star gets fainter when you do well."],
+    hint: "Watch, then answer." },
+  { id: "hills", num: "Room II", title: "Two hills", room: hillsRoom,
+    lines: ["Inside your head, each look becomes one number: how bright it seemed. Empty sky and a star make two overlapping hills of such numbers.",
+            "Somewhere you draw a line. Above it, you say “there”."],
+    hint: "Drag the slider to move the line, then lock it in." },
+  { id: "costs", num: "Room III", title: "What a mistake costs", room: costsRoom,
+    lines: ["Same hills, different stakes. Not every mistake hurts the same.",
+            "When missing is worse than a false alarm, the line should move. Which way, and how far?"],
+    hint: "Drag the slider to move the line, then lock it in." },
+  { id: "rare", num: "Room IV", title: "Rare birds", room: rareRoom,
+    lines: ["Same hills again, but the thing you look for is rare.",
+            "A rare thing makes a small hill. Most of the evidence near the line comes from the common thing."],
+    hint: "Drag the slider to move the line, then lock it in." },
+  { id: "curve", num: "Room V", title: "The curve", room: curveRoom,
+    lines: ["Every line is a trade: stars caught against false alarms. Slide the line and you trace a curve.",
+            "The curve belongs to the hills, not to you. You only choose where on it to stand."],
+    hint: "Guess first. Then move the line, and move the hills apart." },
+  { id: "again", num: "Room VI", title: "Look again", room: againRoom,
+    lines: ["You can't move the hills by wishing. You can by looking again.",
+            "Average several looks and the noise starts to cancel out. The hills get narrower."],
+    hint: "Guess first. Then change the number of looks." },
+  { id: "epilogue", room: epilogueRoom, epilogue: true },
+];
+
+let idx = -1, timers = [], switching = false;
+const dots = $("dots");
+ROOMS.forEach((r, i) => {
+  if (!r.title) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", `${r.num}: ${r.title}`); b.title = r.title;
+  b.addEventListener("click", () => go(i));
+  dots.appendChild(b);
+});
+
+function show(i) {
+  idx = i; const r = ROOMS[i]; current = r.room;
+  timers.forEach(clearTimeout); timers = [];
+  $("intro").hidden = !r.intro;
+  $("epilogue").hidden = !r.epilogue;
+  $("caption").hidden = !r.title;
+  $("nav").hidden = !!r.intro;
+  $("prev").disabled = i <= 1;
+  $("next").hidden = !!r.epilogue;
+  $("next").textContent = ROOMS[i + 1]?.epilogue ? "Leave the exhibition" : "Next room";
+  $("play").hidden = true;
+  dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
+  if (r.title) {
+    $("cnum").textContent = `${r.num} of VI`;
+    $("ctitle").innerHTML = `<em>${r.title}</em>`;
+    $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
+    ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));
+    timers.push(setTimeout(() => $("c1").classList.add("show"), 400));
+    timers.push(setTimeout(() => $("c2").classList.add("show"), 3200));
+    timers.push(setTimeout(() => $("chint").classList.add("show"), 4600));
+  }
+  current.enter();
+}
+
+function go(i) {
+  if (i < 0 || i >= ROOMS.length || i === idx || switching) return;
+  switching = true;
+  const veil = $("veil");
+  veil.classList.add("on");
+  setTimeout(() => {
+    show(i);
+    if (location.hash.slice(1) !== ROOMS[i].id) history.replaceState(null, "", ROOMS[i].id ? "#" + ROOMS[i].id : location.pathname + location.search);
+    veil.classList.remove("on");
+    switching = false;
+  }, reduceMotion ? 20 : 750);
+}
+
+// ---------- input ----------
+addEventListener("keydown", e => {
+  if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter")) return;
+  if (e.target instanceof HTMLInputElement && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
+  if (e.code === "ArrowRight" || e.code === "PageDown") go(idx === 0 ? 1 : idx + 1);
+  else if (e.code === "ArrowLeft" || e.code === "PageUp") { if (idx > 1) go(idx - 1); }
+});
+$("act").addEventListener("click", () => current?.act?.());
+$("begin").addEventListener("click", () => go(1));
+$("next").addEventListener("click", () => go(idx + 1));
+$("prev").addEventListener("click", () => go(idx - 1));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(ROOMS.findIndex(r => r.id === b.dataset.go))));
+addEventListener("hashchange", () => { const i = ROOMS.findIndex(r => r.id === location.hash.slice(1)); if (i >= 0) go(i); });
+
+// ---------- loop ----------
+function loop() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H);
+  current?.frame();
+  requestAnimationFrame(loop);
+}
+
+// ---------- self-check: the numbers the rooms quote ----------
+console.assert(Math.abs(Phi(0) - 0.5) < 1e-6 && Math.abs(Phi(1) - 0.841345) < 1e-5 && Math.abs(Phi(-1.2816) - 0.1) < 1e-4, "normal cdf");
+console.assert(Math.abs(100 * Phi(-0.5) - 30.85) < 0.01 && Math.abs(100 * Phi(-1) - 15.87) < 0.01, "averaging looks");
+
+resize();
+const start = ROOMS.findIndex(r => r.id && r.id === location.hash.slice(1));
+show(start > 0 ? start : 0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
