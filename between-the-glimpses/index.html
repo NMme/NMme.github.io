@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Between the Glimpses</title>
+<meta name="description" content="An exhibition in six rooms about sampling: why wheels turn backwards on film, and when a handful of glimpses holds the whole curve.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one full-bleed canvas per room; caption + control card top-left, room navigation along the bottom.
+     Colour carries meaning in every room: chalk = what really happens, warm = what the glimpses say, blue = an impostor / the story is wrong.
+     Single dark look by choice; sister piece to the other exhibitions in "Seeing Through Noise". */
+  :root {
+    --ink: #0b0d14;
+    --chalk: #e9e4da;
+    --dim: #8a8fa3;
+    --warm: #ffaa5a;
+    --cool: #6eaaff;
+    --line: rgba(233, 228, 218, 0.18);
+    --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--ink); color: var(--chalk); overflow: hidden; font-family: var(--mono); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  #veil { position: fixed; inset: 0; z-index: 5; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+  #veil.on { opacity: 1; }
+
+  .caption {
+    position: fixed; z-index: 2; top: 0; left: 0; box-sizing: border-box; width: min(44vw, 560px); max-height: calc(100% - 70px); overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 18px) 18px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    background: rgba(11, 13, 20, .76); backdrop-filter: blur(8px); border-bottom-right-radius: 14px;
+    display: grid; gap: 10px;
+  }
+  .num { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .caption h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; }
+  .caption h2 em, .intro h1 em, .epilogue h2 em { color: var(--warm); }
+  .caption p.line {
+    margin: 0; font-family: var(--display); font-size: clamp(1.05rem, 2.3vw, 1.25rem); line-height: 1.35; text-wrap: pretty;
+    opacity: 0; transform: translateY(4px); transition: opacity 1.4s ease, transform 1.4s ease;
+  }
+  .caption p.line.show { opacity: 1; transform: none; }
+  .caption p.hint { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+
+  .play { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .play .q { margin: 0; font-family: var(--display); font-size: 1.12rem; line-height: 1.35; color: var(--chalk); }
+  .play .q b, .play .result b { color: var(--warm); font-weight: 400; }
+  .play .q i, .play .result i { color: var(--cool); font-style: normal; }
+  .slider { display: flex; align-items: center; gap: 12px; }
+  .slider input { flex: 1; min-width: 0; accent-color: var(--warm); }
+  .slider output { min-width: 9ch; text-align: right; font-size: 13px; color: var(--warm); font-variant-numeric: tabular-nums; }
+  .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+  .play .result { margin: 0; font-family: var(--display); font-size: 1.08rem; line-height: 1.35; color: var(--chalk); min-height: 1.35em; }
+
+  .nav {
+    position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; pointer-events: none;
+    padding-block: 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .nav > * { pointer-events: auto; }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dots button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--dim); background: transparent; cursor: pointer; }
+  .dots button[aria-current="true"] { background: var(--chalk); border-color: var(--chalk); }
+  .dots button:focus-visible, .btn:focus-visible, .rooms-link:focus-visible, .slider input:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 12px; color: var(--chalk); background: rgba(11, 13, 20, .6);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 13px; cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .btn:hover { border-color: var(--chalk); }
+  .btn.primary { border-color: var(--warm); color: var(--warm); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .play .btn { justify-self: start; }
+
+  .intro {
+    position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; text-align: center; gap: 22px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .intro h1, .intro p { text-shadow: 0 0 6px var(--ink), 0 0 18px var(--ink), 0 0 30px var(--ink); }
+  .intro .btn { pointer-events: auto; font-size: 13px; padding: 10px 18px; }
+  .intro h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 10vw, 6rem); line-height: .92; text-wrap: balance; }
+  .intro p { margin: 0; max-width: 30rem; font-family: var(--display); font-size: clamp(1.1rem, 2.6vw, 1.35rem); line-height: 1.35; color: var(--dim); }
+
+  .epilogue {
+    position: fixed; inset: 0; z-index: 2; overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 7vh) 120px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+  }
+  .epilogue .inner { max-width: 44rem; margin: 0 auto; display: grid; gap: 28px; padding: 24px; background: rgba(11, 13, 20, .82); border-radius: 14px; }
+  .epilogue h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; text-wrap: balance; }
+  .epilogue .inner > p { margin: 0; font-family: var(--display); font-size: 1.25rem; line-height: 1.4; color: var(--dim); }
+  .epilogue .inner > p a { color: var(--warm); }
+  .eqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .eqs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 28px; align-items: baseline; padding-top: 18px; border-top: 1px solid var(--line); }
+  .eqs .math { font-family: var(--display); font-style: italic; font-size: clamp(1.2rem, 2.8vw, 1.55rem); overflow-x: auto; }
+  .eqs .math .op { font-style: normal; color: var(--dim); }
+  .eqs .gloss { font-family: var(--display); font-size: 1.15rem; line-height: 1.35; }
+  .eqs .gloss small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .rooms-link { font: inherit; color: var(--warm); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .score { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
+  .score h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.6rem; }
+  .score p { margin: 0; font-family: var(--display); font-size: 1.1rem; line-height: 1.4; }
+  .score ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-family: var(--display); font-size: 1.1rem; line-height: 1.35; }
+  .score ul span { display: block; font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
+  .score b { color: var(--warm); font-weight: 400; }
+  @media (max-width: 819px) {
+    .caption { width: auto; right: 0; max-height: 47%; border-bottom-right-radius: 0; gap: 8px; }
+    /* on phones the task replaces the second caption line and the hint, so the card fits above the stage */
+    .caption:has(.play:not([hidden])) :is(#c2, #chint) { display: none; }
+    .caption h2 { font-size: 1.9rem; }
+  }
+  @media (max-width: 640px) {
+    .eqs li { grid-template-columns: minmax(0, 1fr); }
+    .epilogue .inner { padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #veil, .caption p.line { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+
+<section class="intro" id="intro">
+  <h1>Between the <em>Glimpses</em></h1>
+  <p>An exhibition in six rooms about seeing the world in snapshots: why wheels turn backwards on film, and when a handful of glimpses holds everything.</p>
+  <button class="btn primary" id="begin" type="button">Enter</button>
+</section>
+
+<section class="caption" id="caption" hidden aria-live="polite">
+  <div class="num" id="cnum"></div>
+  <h2 id="ctitle"></h2>
+  <p class="line" id="c1"></p>
+  <p class="line" id="c2"></p>
+  <p class="line hint" id="chint"></p>
+  <div class="play" id="play" hidden>
+    <p class="q" id="q"></p>
+    <div class="choices" id="choices"></div>
+    <div class="slider" id="sliderRow">
+      <input type="range" id="slide" min="0" max="100" step="1" value="50" aria-label="Value">
+      <output id="sv" for="slide">50</output>
+    </div>
+    <p class="result" id="result"></p>
+    <button class="btn primary" id="act" type="button">Reveal</button>
+  </div>
+</section>
+
+<section class="epilogue" id="epilogue" hidden>
+  <div class="inner">
+    <div class="num">Epilogue</div>
+    <h2>Glimpses are <em>enough</em>, if they come often</h2>
+    <p>Six rooms, one rule with two faces. Too few glimpses and a slower story fits them better than the truth. Enough glimpses and nothing is lost in between.</p>
+    <div class="score" id="score"></div>
+    <ol class="eqs">
+      <li><div class="math">seen <span class="op">=</span> f <span class="op">−</span> k · f<sub>s</sub></div>
+        <div class="gloss">A camera can't tell a turn from a turn plus one whole step. It always tells the slowest story.<small><button class="rooms-link" data-go="water" type="button">I Standing water</button> · <button class="rooms-link" data-go="wheel" type="button">II The wheel</button></small></div></li>
+      <li><div class="math">1, 15, 17, 31, 33 … <span class="op">fit the same 16 dots</span></div>
+        <div class="gloss">Glimpses alone can't tell a wave from its impostors.<small><button class="rooms-link" data-go="impostors" type="button">III Impostors</button></small></div></li>
+      <li><div class="math">f<sub>s</sub> <span class="op">&gt;</span> 2 f</div>
+        <div class="gloss">More than two glimpses per wiggle, and every impostor wiggles faster than the wave is allowed to.<small><button class="rooms-link" data-go="nyquist" type="button">IV The line</button></small></div></li>
+      <li><div class="math">seen speed folds at f<sub>s</sub> / 2</div>
+        <div class="gloss">Past the line, faster looks slower, and the axis folds back and forth like paper.<small><button class="rooms-link" data-go="folding" type="button">V Folding</button></small></div></li>
+      <li><div class="math">x(t) <span class="op">=</span> Σ x<sub>n</sub> · sinc(f<sub>s</sub> t <span class="op">−</span> n)</div>
+        <div class="gloss">Above the line, the dots hold everything: each one spreads a ripple, and the ripples add up to the curve.<small><button class="rooms-link" data-go="between" type="button">VI Between the dots</button></small></div></li>
+    </ol>
+    <p>Behind this page, two fine grids of lines overlap. The slow bands you see are neither of them: your screen is sampling too.</p>
+    <p>Sister exhibitions: <a href="https://nmme.github.io/the-patient-guess/">The Patient Guess</a>, <a href="https://nmme.github.io/grains-of-belief/">Grains of Belief</a> and <a href="https://nmme.github.io/coincidences/">Coincidences</a>. All are part of <a href="https://nmme.github.io/">Seeing Through Noise</a>.</p>
+  </div>
+</section>
+
+<nav class="nav" id="nav" hidden>
+  <div class="dots" id="dots" aria-label="Rooms"></div>
+  <div class="actions">
+    <button class="btn" id="prev" type="button">Back</button>
+    <button class="btn primary" id="next" type="button">Next room</button>
+  </div>
+</nav>
+
+<div id="veil"></div>
+
+<script>
+// ================= basics =================
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+const WARM = [255, 170, 90], COOL = [110, 170, 255], CHALK = [233, 228, 218];
+const TAU = 2 * Math.PI;
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, a).toFixed(3)})`;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+const wrap = x => x - Math.round(x);   // to (-0.5, 0.5]
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// The stage is the part of the screen the caption card doesn't cover: right of it on wide screens, below it on narrow ones.
+const WIDE = 820, NAV = 64;
+const STAGE = () => W >= WIDE ? [Math.min(W * 0.44, 560), 0, W, H - NAV] : [0, H * 0.47, W, H - NAV];
+const S = () => { const [x0, y0, x1, y1] = STAGE(); return Math.min(x1 - x0, y1 - y0) * 0.4; };
+const CTR = () => { const [x0, y0, x1, y1] = STAGE(); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+const toScreen = p => { const c = CTR(), s = S(); return [c[0] + s * p[0], c[1] + s * p[1]]; };
+const toWorld = (x, y) => { const c = CTR(), s = S(); return [(x - c[0]) / s, (y - c[1]) / s]; };
+const RX = () => { const [x0, , x1] = STAGE(); return Math.min(1.8, (x1 - x0) / 2 / S() * 0.88); };
+const RY = () => { const [, y0, , y1] = STAGE(); return Math.min(1.25, (y1 - y0) / 2 / S() * 0.8); };
+
+let current = null, relayout = 0;
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  const widthChanged = W !== innerWidth;
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  // rooms lay out on enter; start the room over when the width changes (rotation), not when a phone's URL bar slides
+  if (widthChanged && current) { clearTimeout(relayout); relayout = setTimeout(() => current.enter(), 200); }
+}
+addEventListener("resize", resize);
+
+const scores = [];   // one entry per guess, summarised in the epilogue
+
+// ================= drawing =================
+function label(text, p, col = CHALK, size = 18, alpha = 0.9, align = "center") {
+  const q = toScreen(p);
+  ctx.font = `${size}px "Instrument Serif", Georgia, serif`; ctx.textAlign = align; ctx.fillStyle = rgba(col, alpha);
+  ctx.fillText(text, q[0], q[1]);
+}
+function dot(p, col, alpha, r = 4) { const q = toScreen(p); ctx.fillStyle = rgba(col, alpha); ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.fill(); }
+function line(a, b, col, alpha, w = 1) { const p = toScreen(a), q = toScreen(b); ctx.strokeStyle = rgba(col, alpha); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); }
+// a function of t in [t0, t1], drawn across [x0, x1] in world units around the baseline y0 with height amp
+function curve(fn, { t0 = 0, t1 = 1, x0 = -RX(), x1 = RX(), y0 = 0, amp = 0.5, col = CHALK, alpha = 1, w = 1.5, n = 700 } = {}) {
+  ctx.strokeStyle = rgba(col, alpha); ctx.lineWidth = w; ctx.lineJoin = "round"; ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const t = t0 + (t1 - t0) * i / n, q = toScreen([x0 + (x1 - x0) * i / n, y0 - amp * fn(t)]);
+    i ? ctx.lineTo(...q) : ctx.moveTo(...q);
+  }
+  ctx.stroke();
+}
+
+// ================= the control card =================
+let fmt = v => v;
+function ui({ q, choices, slider, act, result } = {}) {
+  $("play").hidden = false;
+  if (q !== undefined) $("q").innerHTML = q;
+  if (choices !== undefined) {
+    $("choices").hidden = !choices;
+    $("choices").innerHTML = "";
+    (choices || []).forEach((c, i) => {
+      const b = document.createElement("button");
+      b.className = "btn"; b.type = "button"; b.textContent = c;
+      b.addEventListener("click", () => current?.choose?.(i));
+      $("choices").appendChild(b);
+    });
+  }
+  if (slider !== undefined) {
+    $("sliderRow").hidden = !slider;
+    if (slider) {
+      const s = $("slide");
+      s.min = slider.min; s.max = slider.max; s.step = slider.step ?? 1; s.value = slider.value;
+      fmt = slider.fmt || (v => v);
+      s.setAttribute("aria-label", slider.label); $("sv").textContent = fmt(+s.value);
+    }
+  }
+  if (act !== undefined) { $("act").hidden = !act; if (act) $("act").textContent = act; }
+  if (result !== undefined) $("result").innerHTML = result;
+}
+const slideValue = () => +$("slide").value;
+$("slide").addEventListener("input", () => { $("sv").textContent = fmt(slideValue()); current?.input?.(slideValue()); });
+
+// ================= I · Standing water: a strobe =================
+const waterRoom = (() => {
+  const FD = 6, FALL = 0.95;   // drops per second, seconds to fall
+  let n, fs, lastFlash, heldT, lights, foundStill;
+  const yTop = () => -RY() + 0.12, yBot = () => RY() - 0.05;
+  function status() {
+    const ratio = FD / fs, d = wrap(ratio), drift = d * fs, k = Math.round(ratio);
+    const still = Math.abs(drift) < 0.06 && k >= 1;
+    if (still && !foundStill) { foundStill = true; scores.push({ room: "water", still: true }); }
+    const what = lights ? "With the lights on you see the truth: the drops simply fall."
+      : still ? `<b>The drops hang still.</b> ${k === 1 ? "Every flash catches a new drop exactly where the last one was." : `The light flashes once for every ${k} drops, and each flash finds the same picture.`}`
+      : drift < 0 ? `<i>The drops climb back into the tap.</i> Each flash comes a little before the next drop reaches the last one's place.`
+      : `The drops seem to fall ${drift < 2 ? "slowly" : ""}. In truth they fall ${FD} times a second, fast.`;
+    ui({ result: `The tap drips ${FD} times a second. The light flashes ${fs.toFixed(2)} times a second.<br>${what}` });
+  }
+  return {
+    enter() {
+      n = 0; lastFlash = 0; heldT = 0; lights = false; foundStill = false; fs = 5.4;
+      ui({ q: "Drag the slider to change how often the light flashes. <b>Can you make the water stand still?</b> Can you make it climb?",
+           choices: null, slider: { min: 2, max: 9, step: 0.01, value: fs, label: "Flashes per second", fmt: v => v.toFixed(2) + " /s" }, act: "Turn the lights on" });
+      status();
+    },
+    input(v) { fs = v; status(); },
+    act() { lights = !lights; ui({ act: lights ? "Turn the lights off" : "Turn the lights on" }); status(); },
+    frame() {
+      n++; const t = n / 60;
+      if (t - lastFlash >= 1 / fs) lastFlash = t - (t - lastFlash) % (1 / fs);
+      heldT = lights ? t : lastFlash;
+      // gentle fade between flashes (no full-screen flashing)
+      const glow = lights || reduceMotion ? 1 : 0.5 + 0.5 * Math.exp(-(t - lastFlash) / 0.12);
+      line([-0.12, yTop() - 0.04], [0.12, yTop() - 0.04], CHALK, 0.6, 3);
+      line([0, yTop() - 0.04], [0, yTop()], CHALK, 0.6, 3);
+      line([-0.6, yBot() + 0.03], [0.6, yBot() + 0.03], CHALK, 0.25, 1);
+      for (let k = Math.floor(heldT * FD); k >= 0 && heldT - k / FD < FALL + 0.25; k--) {
+        const tau = heldT - k / FD;
+        if (tau < FALL) {
+          const y = yTop() + (yBot() - yTop()) * (tau / FALL) ** 2, q = toScreen([0, y]), r = 0.022 * S();
+          ctx.fillStyle = rgba(lights ? CHALK : WARM, 0.95 * glow);
+          ctx.beginPath(); ctx.ellipse(q[0], q[1], r, r * (1 + (lights ? 1.6 * tau / FALL : 0)), 0, 0, 7); ctx.fill();
+        } else {
+          const s = (tau - FALL) / 0.25, q = toScreen([0, yBot() + 0.03]);
+          ctx.strokeStyle = rgba(lights ? CHALK : WARM, 0.7 * (1 - s) * glow); ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.ellipse(q[0], q[1], (0.03 + 0.25 * s) * S(), (0.01 + 0.05 * s) * S(), 0, 0, 7); ctx.stroke();
+        }
+      }
+    },
+  };
+})();
+
+// ================= II · The wheel: the wagon-wheel effect =================
+const wheelRoom = (() => {
+  const CAM = 12, SPOKES = 6;
+  const CASES = [[1.9, 1], [2.0, 2], [0.8, 0], [2.2, 0], [1.4, 1]];   // turns per second, what the film shows
+  const ANSWERS = ["Forwards", "Backwards", "Standing still"];
+  let v, phase, n, real, film, answer, rounds = 0, right = 0;
+  const R = () => Math.min(RX() / 2.5, RY() * 0.72);
+  const centres = () => [[-RX() / 2, 0.06], [RX() / 2, 0.06]];
+  function seen(v) { const d = wrap(v / CAM * SPOKES); return d / SPOKES * CAM; }   // turns per second on film
+  function describe() {
+    const s = seen(v), dir = Math.abs(s) < 0.02 ? "standing still" : s > 0 ? `turning forwards, ${s.toFixed(2)} turns a second` : `turning <i>backwards</i>, ${(-s).toFixed(2)} turns a second`;
+    return `Real wheel: ${v.toFixed(2)} turns a second. On film: ${dir}.`;
+  }
+  function newRound() {
+    [v, answer] = pick(CASES); phase = "guess"; n = 0; real = 0; film = 0;
+    ui({ q: `This wheel turns <b>${v} times a second</b>. The camera takes 12 pictures a second. On film, which way does it turn?`,
+         choices: ANSWERS, slider: null, act: null, result: "" });
+  }
+  function drawWheel(c, ang, col, alpha, blur) {
+    const r = R(), q = toScreen(c), px = r * S();
+    ctx.strokeStyle = rgba(col, alpha); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], px, 0, 7); ctx.stroke();
+    const copies = blur ? 5 : 1;
+    for (let j = 0; j < copies; j++) {
+      const a = ang - j * blur / copies;
+      ctx.strokeStyle = rgba(col, alpha * (j ? 0.25 : 1)); ctx.lineWidth = 2;
+      for (let s = 0; s < SPOKES; s++) {
+        const th = a + s * TAU / SPOKES;
+        ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + px * Math.cos(th), q[1] + px * Math.sin(th)); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = rgba(col, alpha); ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, 7); ctx.fill();
+  }
+  return {
+    enter() { newRound(); },
+    choose(i) {
+      if (phase !== "guess") return;
+      const ok = i === answer; rounds++; if (ok) right++;
+      scores.push({ room: "wheel", ok });
+      phase = "run";
+      ui({ q: `${ok ? "<b>Right.</b>" : `It looks <b>${ANSWERS[answer].toLowerCase()}</b>.`} Each picture, a spoke moves ${Math.round(v / CAM * 360)}°. The spokes are ${360 / SPOKES}° apart, ${answer === 2 ? "so every picture finds a spoke exactly where another one was: no motion at all." : `so the film sees ${Math.abs(Math.round(wrap(v / CAM * SPOKES) * 60))}° ${answer === 1 ? "the other way" : "forwards"}.`}`,
+           choices: null, slider: { min: 0, max: 3, step: 0.01, value: v, label: "Turns per second", fmt: x => x.toFixed(2) + " /s" },
+           result: describe(), act: "Another wheel" });
+    },
+    input(x) { v = x; ui({ result: describe() }); },
+    act() { newRound(); },
+    frame() {
+      n++;
+      if (phase !== "guess") { real += TAU * v / 60; if (n % (60 / CAM) === 0) film = real; }
+      const [a, b] = centres();
+      drawWheel(a, film, WARM, 0.95, 0);
+      drawWheel(b, real, CHALK, 0.9, phase !== "guess" ? TAU * v / 60 : 0);
+      label("on film · 12 pictures a second", [a[0], a[1] + R() + 0.16], WARM, 16);
+      label("the real wheel", [b[0], b[1] + R() + 0.16], CHALK, 16, 0.7);
+    },
+  };
+})();
+
+// ================= III · Impostors: waves through the same dots =================
+const impostorRoom = (() => {
+  const N = 16;
+  let fTrue, phTrue, m, found, moves, showReal;
+  const ys = () => Array.from({ length: N }, (_, k) => Math.sin(TAU * fTrue * k / N + phTrue));
+  // phase of the m-wiggle wave that fits the dots, if any (m ≡ ±fTrue mod N)
+  const phaseFor = m => (((m - fTrue) % N) + N) % N === 0 ? phTrue : (((m + fTrue) % N) + N) % N === 0 ? Math.PI - phTrue : null;
+  const span = { t0: -0.5 / N, t1: 1 - 0.5 / N };
+  const xAt = t => -RX() + 2 * RX() * (t - span.t0) / (span.t1 - span.t0);
+  const AMP = () => RY() * 0.6;
+  function describe() {
+    const ph = phaseFor(m);
+    const list = [...found].sort((a, b) => a - b);
+    const tail = list.length ? ` Impostors found: <b>${list.join(", ")}</b>.` : moves > 14 ? " Hint: there are 16 dots. Try wiggle counts near 16 or 32." : "";
+    return (ph === null ? `A wave with ${m} wiggles misses the dots.` : m === 1 ? "One wiggle: the obvious story." : `<b>${m} wiggles, through every single dot.</b> The dots can't tell it apart from one slow wiggle.`) + tail;
+  }
+  return {
+    enter() {
+      fTrue = pick([1, 15, 17, 31, 33]); phTrue = rnd(0, TAU); m = 1; found = new Set(); moves = 0; showReal = false;
+      ui({ q: "Sixteen glimpses. One slow wiggle passes through all of them. <b>Find another wave that does.</b>",
+           choices: null, slider: { min: 0, max: 40, step: 1, value: 1, label: "Wiggles across the stage", fmt: x => `${x} wiggle${x === 1 ? "" : "s"}` },
+           act: "Which one made the dots?", result: describe() });
+    },
+    input(x) { m = x; moves++; if (phaseFor(m) !== null && m !== 1) found.add(m); ui({ result: describe() }); },
+    act() {
+      showReal = !showReal;
+      ui({ act: showReal ? "Hide it" : "Which one made the dots?",
+           result: showReal ? `The dots were made by a wave with <b>${fTrue} wiggle${fTrue === 1 ? "" : "s"}</b>. ${fTrue === 1 ? "This time the obvious story was true, but the dots alone could never have told you." : "Not the obvious one. From the dots alone there was no way to know."}` : describe() });
+    },
+    frame() {
+      const amp = AMP(), y = ys();
+      for (const f of found) { const ph = phaseFor(f); curve(t => Math.sin(TAU * f * t + ph), { ...span, amp, col: COOL, alpha: 0.18, w: 1 }); }
+      if (showReal) curve(t => Math.sin(TAU * fTrue * t + phTrue), { ...span, amp, col: CHALK, alpha: 0.9, w: 2.5 });
+      const ph = phaseFor(m), fits = ph !== null;
+      curve(t => Math.sin(TAU * m * t + (fits ? ph : phTrue)), { ...span, amp, col: fits ? WARM : CHALK, alpha: fits ? 0.9 : 0.35, w: 1.5 });
+      for (let k = 0; k < N; k++) {
+        const t = k / N, hit = Math.abs(Math.sin(TAU * m * t + (fits ? ph : phTrue)) - y[k]) < 1e-6;
+        dot([xAt(t), -amp * y[k]], hit ? WARM : CHALK, 1, 5);
+      }
+    },
+  };
+})();
+
+// ================= IV · The line: Nyquist =================
+const nyquistRoom = (() => {
+  const F = 5;
+  let phase, r, ph;
+  function describe() {
+    const fs = r * F, fa = F - fs * Math.round(F / fs);
+    if (Math.abs(r - 2) < 0.04) return `${r.toFixed(2)} glimpses per wiggle: right on the line. The dots can land on the zero crossings and see nothing at all.`;
+    return r > 2 ? `${r.toFixed(2)} glimpses per wiggle. <b>The dots tell the truth:</b> ${F} wiggles.`
+                 : `${r.toFixed(2)} glimpses per wiggle. <i>The dots tell of a slower wave</i> with ${Math.abs(fa).toFixed(1)} wiggles. There are ${F}.`;
+  }
+  return {
+    enter() {
+      phase = "guess"; r = 3.2; ph = rnd(0, TAU);
+      ui({ q: "How many glimpses per wiggle do you need before the dots stop lying?",
+           choices: null, slider: { min: 1, max: 6, step: 0.5, value: 3, label: "Glimpses per wiggle", fmt: x => x.toFixed(1) + " per wiggle" },
+           act: "Reveal", result: "" });
+    },
+    input(x) { if (phase === "explore") { r = x; ui({ result: describe() }); } },
+    act() {
+      if (phase !== "guess") return;
+      const g = slideValue(); phase = "explore";
+      scores.push({ room: "nyquist", guess: g, truth: 2 });
+      ui({ q: `<b>More than two.</b> You guessed ${g}. That's the Nyquist rate: below two glimpses per wiggle, a slower impostor always fits the dots. Above it, every impostor wiggles faster than the wave.`,
+           slider: { min: 0.8, max: 5, step: 0.01, value: r, label: "Glimpses per wiggle", fmt: x => x.toFixed(2) + " per wiggle" },
+           act: null, result: describe() });
+    },
+    frame() {
+      const amp = RY() * 0.55;
+      curve(t => Math.sin(TAU * F * t + ph), { amp, col: CHALK, alpha: 0.35, w: 1.2 });
+      if (phase === "guess") return;
+      const fs = r * F, fa = F - fs * Math.round(F / fs), col = r > 2.04 ? WARM : r < 1.96 ? COOL : CHALK;
+      curve(t => Math.sin(TAU * fa * t + ph), { amp, col, alpha: 0.9, w: 2 });
+      for (let k = 0; k / fs <= 1; k++) { const t = k / fs; dot([-RX() + 2 * RX() * t, -amp * Math.sin(TAU * F * t + ph)], col, 1, 4.5); }
+    },
+  };
+})();
+
+// ================= V · Folding: the seen speed zig-zags =================
+const foldRoom = (() => {
+  const FS = 12, FMAX = 36;
+  const ANSWERS = ["It keeps rising", "It rises, then sticks at the top", "It rises and falls, again and again"];
+  let phase, f, n, ph, trace;
+  const seenF = f => Math.abs(f - FS * Math.round(f / FS));
+  const G = () => ({ x0: -RX(), x1: RX(), y0: RY() * 0.95, y1: 0.18 });   // graph box: bottom y0, top y1
+  const gx = f => G().x0 + (G().x1 - G().x0) * f / FMAX, gy = s => G().y0 + (G().y1 - G().y0) * s / (FS / 2);
+  function describe() { return `The wave wiggles ${f.toFixed(1)} times a second. The dots say <b>${seenF(f).toFixed(1)}</b>.`; }
+  return {
+    enter() {
+      phase = "guess"; f = 1; n = 0; ph = rnd(0, TAU); trace = [];
+      ui({ q: "The camera keeps taking 12 pictures a second. The wave gets faster and faster, up to 36 wiggles a second. <b>What happens to the speed the dots show?</b>",
+           choices: ANSWERS, slider: null, act: null, result: "" });
+    },
+    choose(i) {
+      if (phase !== "guess") return;
+      scores.push({ room: "folding", ok: i === 2 });
+      phase = "sweep"; n = 0; trace = [];
+      ui({ q: `${i === 2 ? "<b>Right.</b>" : "Watch."} The camera sweeps through…`, choices: null });
+    },
+    input(x) { f = x; ui({ result: describe() }); },
+    frame() {
+      if (phase === "sweep") {
+        n++; f = FMAX * n / 420; trace.push(f);
+        ui({ result: describe() });
+        if (n >= 420) {
+          phase = "explore"; f = FMAX;
+          ui({ q: "It <b>rises and falls, again and again</b>. Past 6, half the camera's pace, every extra wiggle looks like one less. At 12, the wave looks frozen. The axis folds like paper.",
+               slider: { min: 0, max: FMAX, step: 0.1, value: FMAX, label: "Wiggles per second", fmt: x => x.toFixed(1) + " /s" }, result: describe() });
+        }
+      }
+      // the wave panel: one second of the wave, 12 glimpses
+      const top = { y0: -RY() * 0.45, amp: RY() * 0.38 };
+      curve(t => Math.sin(TAU * f * t + ph), { ...top, col: CHALK, alpha: 0.3, w: 1, n: 900 });
+      if (phase !== "guess") {
+        const fa = f - FS * Math.round(f / FS);
+        curve(t => Math.sin(TAU * fa * t + ph), { ...top, col: WARM, alpha: 0.9, w: 2 });
+      }
+      for (let k = 0; k <= FS; k++) { const t = k / FS; dot([-RX() + 2 * RX() * t, top.y0 - top.amp * Math.sin(TAU * f * t + ph)], WARM, 1, 4.5); }
+      // the graph: true speed → seen speed
+      const g = G();
+      line([g.x0, g.y0], [g.x1, g.y0], CHALK, 0.3);
+      for (let k = 1; k * FS / 2 <= FMAX; k++) line([gx(k * FS / 2), g.y0], [gx(k * FS / 2), g.y1], k % 2 ? COOL : CHALK, 0.18);
+      label("true wiggles per second →", [g.x1, g.y0 + 0.1], CHALK, 14, 0.5, "right");
+      label("seen", [g.x0, g.y1 - 0.03], WARM, 14, 0.8, "left");
+      const pts = phase === "explore" ? Array.from({ length: 361 }, (_, i) => FMAX * i / 360) : trace;
+      if (pts.length > 1) {
+        ctx.strokeStyle = rgba(WARM, 0.75); ctx.lineWidth = 1.5; ctx.beginPath();
+        pts.forEach((x, i) => { const q = toScreen([gx(x), gy(seenF(x))]); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.stroke();
+      }
+      if (phase !== "guess") dot([gx(f), gy(seenF(f))], WARM, 1, 5);
+    },
+  };
+})();
+
+// ================= VI · Between the dots: reconstruction =================
+const N6 = 13;   // odd, so the periodic sinc (Dirichlet kernel) rebuilds anything slower than 6 wiggles exactly
+const dirichlet = t => { const s = Math.sin(Math.PI * t); return Math.abs(s) < 1e-9 ? 1 : Math.sin(N6 * Math.PI * t) / (N6 * s); };
+const betweenRoom = (() => {
+  const B = 240;
+  let parts, scale, user, last, phase, errs = [];
+  const sig = t => parts.reduce((s, [f, a, p]) => s + a * Math.sin(TAU * f * t + p), 0) / scale;
+  const samples = () => Array.from({ length: N6 }, (_, k) => sig(k / N6));
+  const AMP = () => RY() * 0.7;
+  const tOf = x => (x + RX()) / (2 * RX());
+  function newRound() {
+    const fs = [1, 2, 3, 4].sort(() => Math.random() - 0.5).slice(0, 3);
+    parts = fs.map(f => [f, rnd(0.3, 1), rnd(0, TAU)]); scale = 1;
+    scale = Math.max(...Array.from({ length: 400 }, (_, i) => Math.abs(sig(i / 400))));
+    user = new Array(B).fill(null); last = null; phase = "draw";
+    ui({ q: "Thirteen glimpses of a smooth curve. <b>Draw the curve through them.</b> Press and drag across the stage.",
+         choices: null, slider: null, act: "Show the curve", result: "" });
+  }
+  return {
+    enter() { newRound(); },
+    drag(p, start) {
+      if (phase !== "draw") return;
+      const b = Math.round(tOf(p[0]) * (B - 1)), v = -p[1] / AMP();
+      if (b < 0 || b >= B) { last = null; return; }
+      if (!start && last) { const [b0, v0] = last, lo = Math.min(b0, b), hi = Math.max(b0, b); for (let i = lo; i <= hi; i++) user[i] = hi === lo ? v : v0 + (v - v0) * (i - b0) / (b - b0); }
+      else user[b] = v;
+      last = [b, v];
+    },
+    act() {
+      if (phase === "shown") return newRound();
+      const drawn = user.map((v, i) => [v, i]).filter(([v]) => v !== null);
+      if (drawn.length < B * 0.3) { ui({ result: "Draw a bit more of the curve first." }); return; }
+      phase = "shown";
+      const err = avg(drawn.map(([v, i]) => Math.abs(v - sig(i / (B - 1))))) / 2 * 100;
+      errs.push(err); scores.push({ room: "between", err });
+      ui({ q: `Your curve was off by <b>${err.toFixed(0)}%</b> of the height on average.`,
+           result: "Each dot spreads a ripple (blue). Added up, the ripples give the one smooth curve that passes through every dot without wiggling faster than the glimpses can follow. Glimpsed often enough, nothing was lost in between.",
+           act: "New glimpses" });
+    },
+    frame() {
+      const amp = AMP(), xs = t => -RX() + 2 * RX() * t, y = samples();
+      line([-RX(), 0], [RX(), 0], CHALK, 0.12);
+      if (phase === "shown") {
+        y.forEach((v, k) => curve(t => v * dirichlet(t - k / N6), { t0: 0, t1: 1, amp, col: COOL, alpha: 0.22, w: 1, n: 300 }));
+        curve(sig, { t0: 0, t1: 1, amp, col: WARM, alpha: 0.95, w: 2.2 });
+      }
+      ctx.strokeStyle = rgba(CHALK, 0.85); ctx.lineWidth = 1.6; ctx.beginPath();
+      let pen = false;
+      user.forEach((v, i) => { if (v === null) { pen = false; return; } const q = toScreen([xs(i / (B - 1)), -amp * v]); pen ? ctx.lineTo(...q) : ctx.moveTo(...q); pen = true; });
+      ctx.stroke();
+      y.forEach((v, k) => dot([xs(k / N6), -amp * v], WARM, 1, 5));
+    },
+  };
+})();
+
+// ================= intro and epilogue backdrops =================
+// Intro: a fast wave, glimpsed once per wiggle-and-a-bit: the glimpses trace a slow wave that isn't there.
+const introRoom = (() => {
+  let n = 0;
+  return {
+    enter() { n = 0; },
+    frame() {
+      n++;
+      const F = 23, M = 24, ph = n * 0.04, amp = H * 0.16, yc = H * 0.5;
+      ctx.strokeStyle = rgba(CHALK, 0.12); ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i <= 1200; i++) { const t = i / 1200, y = yc - amp * Math.sin(TAU * F * t + ph); i ? ctx.lineTo(t * W, y) : ctx.moveTo(t * W, y); }
+      ctx.stroke();
+      ctx.strokeStyle = rgba(WARM, 0.35); ctx.lineWidth = 1.5; ctx.beginPath();
+      for (let i = 0; i <= 300; i++) { const t = i / 300, y = yc - amp * Math.sin(TAU * (F - M) * t + ph); i ? ctx.lineTo(t * W, y) : ctx.moveTo(t * W, y); }
+      ctx.stroke();
+      for (let k = 0; k <= M; k++) { const t = k / M; ctx.fillStyle = rgba(WARM, 0.65); ctx.beginPath(); ctx.arc(t * W, yc - amp * Math.sin(TAU * F * t + ph), 3.5, 0, 7); ctx.fill(); }
+    },
+  };
+})();
+// Epilogue: two fine gratings; the slow bands are aliasing on your own screen.
+const epilogueRoom = (() => {
+  let n = 0;
+  function grating(angle, gap) {
+    const d = Math.hypot(W, H);
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate(angle);
+    ctx.beginPath();
+    for (let x = -d / 2; x <= d / 2; x += gap) { ctx.moveTo(x, -d / 2); ctx.lineTo(x, d / 2); }
+    ctx.stroke(); ctx.restore();
+  }
+  return {
+    frame() {
+      n++;
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = rgba(CHALK, 0.16); grating(0.3, 7);
+      ctx.strokeStyle = rgba(WARM, 0.16); grating(0.3 + 0.035 * Math.sin(n / 400) + 0.04, 7.3);
+    },
+    enter() {
+      n = 0;
+      const by = r => scores.filter(s => s.room === r), items = [];
+      if (by("water").length) items.push(["Standing water", "You made the water <b>stand still</b>."]);
+      const wh = by("wheel"); if (wh.length) items.push(["The wheel", `You called the film right <b>${wh.filter(s => s.ok).length} of ${wh.length}</b> times.`]);
+      const ny = by("nyquist"); if (ny.length) items.push(["The line", `You guessed <b>${ny[0].guess}</b> glimpses per wiggle. It takes more than 2.`]);
+      const fo = by("folding"); if (fo.length) items.push(["Folding", fo[0].ok ? "You saw the <b>fold</b> coming." : "The <b>fold</b> surprised you, as it does most people."]);
+      const be = by("between"); if (be.length) items.push(["Between the dots", `Your drawn curves were off by <b>${avg(be.map(s => s.err)).toFixed(0)}%</b> on average. The glimpses alone: 0%.`]);
+      $("score").innerHTML = items.length
+        ? `<h3>Your glimpses</h3><ul>${items.map(([t, s]) => `<li><span>${t}</span>${s}</li>`).join("")}</ul>`
+        : `<h3>Your glimpses</h3><p>You didn't guess in any room yet. Go back and try a few: the surprises are the point.</p>`;
+    },
+  };
+})();
+
+// ================= the exhibition =================
+const ROOMS = [
+  { id: "", room: introRoom, intro: true },
+  { id: "water", num: "Room I", title: "Standing water", room: waterRoom,
+    lines: ["A tap drips in the dark. You only see the water when the light flashes.",
+            "Change how often the light flashes. Somewhere the water stops falling. Then it starts to climb."],
+    hint: "Drag the slider. The button turns the lights on." },
+  { id: "wheel", num: "Room II", title: "The wheel", room: wheelRoom,
+    lines: ["A wheel with six identical spokes, and a camera that takes twelve pictures a second.",
+            "Between two pictures, a spoke can travel almost to where the next one was. The film can't tell the spokes apart."],
+    hint: "Guess first. Then drag the slider to change the speed." },
+  { id: "impostors", num: "Room III", title: "Impostors", room: impostorRoom,
+    lines: ["Sixteen glimpses of a wave. The obvious curve through them is one slow wiggle.",
+            "But the glimpses only say where the wave was at sixteen moments. What it did in between, they cannot say."],
+    hint: "Drag the slider to try waves with more wiggles." },
+  { id: "nyquist", num: "Room IV", title: "The line", room: nyquistRoom,
+    lines: ["A wave with five wiggles, glimpsed at regular moments.",
+            "Glimpse it often enough and the dots can only belong to this wave. Too rarely, and a slower impostor fits them better."],
+    hint: "Guess first. Then drag the slider." },
+  { id: "folding", num: "Room V", title: "Folding", room: foldRoom,
+    lines: ["The camera keeps its pace. The wave gets faster and faster.",
+            "Watch what the glimpses say about its speed."],
+    hint: "Guess first, then watch. Afterwards, drag the slider." },
+  { id: "between", num: "Room VI", title: "Between the dots", room: betweenRoom,
+    lines: ["Thirteen glimpses of a smooth curve, taken often enough.",
+            "Draw what you think happens between them. Then see what the glimpses already knew."],
+    hint: "Press and drag across the stage to draw." },
+  { id: "epilogue", room: epilogueRoom, epilogue: true },
+];
+
+let idx = -1, timers = [], switching = false;
+const dots = $("dots");
+ROOMS.forEach((r, i) => {
+  if (!r.title) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", `${r.num}: ${r.title}`); b.title = r.title;
+  b.addEventListener("click", () => go(i));
+  dots.appendChild(b);
+});
+
+function show(i) {
+  idx = i; const r = ROOMS[i]; current = r.room;
+  timers.forEach(clearTimeout); timers = [];
+  $("intro").hidden = !r.intro;
+  $("epilogue").hidden = !r.epilogue;
+  $("caption").hidden = !r.title;
+  $("nav").hidden = !!r.intro;
+  $("prev").disabled = i <= 1;
+  $("next").hidden = !!r.epilogue;
+  $("next").textContent = ROOMS[i + 1]?.epilogue ? "Leave the exhibition" : "Next room";
+  $("play").hidden = true;
+  dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
+  if (r.title) {
+    $("cnum").textContent = `${r.num} of VI`;
+    $("ctitle").innerHTML = `<em>${r.title}</em>`;
+    $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
+    ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));
+    timers.push(setTimeout(() => $("c1").classList.add("show"), 400));
+    timers.push(setTimeout(() => $("c2").classList.add("show"), 3200));
+    timers.push(setTimeout(() => $("chint").classList.add("show"), 4600));
+  }
+  current.enter();
+}
+
+function go(i) {
+  if (i < 0 || i >= ROOMS.length || i === idx || switching) return;
+  switching = true;
+  const veil = $("veil");
+  veil.classList.add("on");
+  setTimeout(() => {
+    show(i);
+    if (location.hash.slice(1) !== ROOMS[i].id) history.replaceState(null, "", ROOMS[i].id ? "#" + ROOMS[i].id : location.pathname + location.search);
+    veil.classList.remove("on");
+    switching = false;
+  }, reduceMotion ? 20 : 750);
+}
+
+// ---------- input ----------
+let down = false;
+cv.addEventListener("pointerdown", e => { down = true; cv.setPointerCapture(e.pointerId); current?.drag?.(toWorld(e.clientX, e.clientY), true); });
+cv.addEventListener("pointermove", e => { if (down) current?.drag?.(toWorld(e.clientX, e.clientY), false); });
+const lift = () => { down = false; };
+cv.addEventListener("pointerup", lift);
+cv.addEventListener("pointercancel", lift);
+addEventListener("keydown", e => {
+  if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter")) return;
+  if (e.target instanceof HTMLInputElement && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
+  if (e.code === "ArrowRight" || e.code === "PageDown") go(idx === 0 ? 1 : idx + 1);
+  else if (e.code === "ArrowLeft" || e.code === "PageUp") { if (idx > 1) go(idx - 1); }
+});
+$("act").addEventListener("click", () => current?.act?.());
+$("begin").addEventListener("click", () => go(1));
+$("next").addEventListener("click", () => go(idx + 1));
+$("prev").addEventListener("click", () => go(idx - 1));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(ROOMS.findIndex(r => r.id === b.dataset.go))));
+addEventListener("hashchange", () => { const i = ROOMS.findIndex(r => r.id === location.hash.slice(1)); if (i >= 0) go(i); });
+
+// ---------- loop ----------
+function loop() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H);
+  current?.frame();
+  requestAnimationFrame(loop);
+}
+
+// ---------- self-check: the sampling facts the rooms rely on ----------
+{
+  const f = 17, ph = 0.7, N = 16;   // 17 and 15 wiggles fit the same 16 dots as 1
+  for (let k = 0; k < N; k++) {
+    console.assert(Math.abs(Math.sin(TAU * f * k / N + ph) - Math.sin(TAU * 1 * k / N + ph)) < 1e-9, "impostor +");
+    console.assert(Math.abs(Math.sin(TAU * 15 * k / N + Math.PI - ph) - Math.sin(TAU * 1 * k / N + ph)) < 1e-9, "impostor −");
+  }
+  // 13 dots rebuild a wave with 4 wiggles exactly between the dots
+  const x = t => Math.sin(TAU * 4 * t + 0.3), t = 0.123;
+  const rebuilt = Array.from({ length: N6 }, (_, k) => x(k / N6) * dirichlet(t - k / N6)).reduce((a, b) => a + b, 0);
+  console.assert(Math.abs(rebuilt - x(t)) < 1e-9, "reconstruction");
+}
+
+resize();
+const start = ROOMS.findIndex(r => r.id && r.id === location.hash.slice(1));
+show(start > 0 ? start : 0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
