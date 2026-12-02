@@ -28,7 +28,7 @@
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
     verb.buffer = ir; const vg = ac.createGain(); vg.gain.value = 0.35; verb.connect(vg).connect(out);
     // the pad breathes through a slowly moving filter
-    padFilter = ac.createBiquadFilter(); padFilter.type = "lowpass"; padFilter.frequency.value = 900; padFilter.Q.value = 0.7;
+    padFilter = ac.createBiquadFilter(); padFilter.type = "lowpass"; padFilter.frequency.value = 1300; padFilter.Q.value = 0.7;
     const lfo = ac.createOscillator(), lfoAmt = ac.createGain(); lfo.frequency.value = 0.05; lfoAmt.gain.value = 350;
     lfo.connect(lfoAmt).connect(padFilter.frequency); lfo.start();
     padFilter.connect(out); padFilter.connect(verb);
@@ -52,6 +52,7 @@
     const o = ac.createOscillator(), g = ac.createGain();
     o.frequency.setValueAtTime(115, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.13);
     env(g, t, 0.42 * v, 0.004, 0.38); o.connect(g).connect(out); o.start(t); o.stop(t + 0.45);
+    hiss(t, 0.06 * v, "lowpass", 2500, 0.012);   // a soft click so small speakers hear the beat too
   }
   function hiss(t, v, type, freq, len, q = 0.7) {
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
@@ -61,7 +62,7 @@
   function bass(m, t, len) {
     const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
     o.type = "sine"; o2.type = "triangle"; o.frequency.value = o2.frequency.value = hz(m);
-    f.type = "lowpass"; f.frequency.value = 320; env(g, t, 0.22, 0.02, len);
+    f.type = "lowpass"; f.frequency.value = 600; env(g, t, 0.16, 0.02, len);
     o.connect(f); o2.connect(f); f.connect(g).connect(out);
     for (const x of [o, o2]) { x.start(t); x.stop(t + len + 0.1); }
   }
@@ -77,8 +78,8 @@
     const bar = Math.floor(s / 16), i = s % 16, chord = Math.floor(s / 32) % CHORDS.length;
     if (s % 32 === 0) pad(CHORDS[chord].map(x => ROOT + x), t, 32 * STEP);
     if (bar >= 2) {
-      if (i === 0) bass(ROOT - 24 + BASS[chord], t, 5 * STEP);
-      if (i === 10 && Math.random() < 0.7) bass(ROOT - 24 + BASS[chord] + (Math.random() < 0.5 ? 7 : 12), t, 2 * STEP);
+      if (i === 0) bass(ROOT - 12 + BASS[chord], t, 5 * STEP);
+      if (i === 10 && Math.random() < 0.7) bass(ROOT - 12 + BASS[chord] + (Math.random() < 0.5 ? 7 : 12), t, 2 * STEP);
       if (i % 2 === 0 && Math.random() < 0.3) pluck(ROOT + 12 + SCALE[Math.floor(Math.random() * SCALE.length)], t);
     }
     if (bar >= 4) {
