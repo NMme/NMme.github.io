@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coincidences</title>
+<meta name="description" content="An exhibition in six rooms about what randomness really looks like: guess first, then watch chance do its thing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one full-bleed canvas per room; caption + guessing card top-left, room navigation along the bottom.
+     Colour carries meaning in every room: chalk = not yet happened, warm = chance / a hit / a clump, blue = arranged / a miss / dry.
+     Single dark look by choice; sister piece to "The Patient Guess" and "Grains of Belief". */
+  :root {
+    --ink: #0b0d14;
+    --chalk: #e9e4da;
+    --dim: #8a8fa3;
+    --warm: #ffaa5a;
+    --cool: #6eaaff;
+    --line: rgba(233, 228, 218, 0.18);
+    --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--ink); color: var(--chalk); overflow: hidden; font-family: var(--mono); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  #veil { position: fixed; inset: 0; z-index: 5; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+  #veil.on { opacity: 1; }
+
+  .caption {
+    position: fixed; z-index: 2; top: 0; left: 0; box-sizing: border-box; width: min(44vw, 560px); max-height: calc(100% - 70px); overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 18px) 18px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    background: rgba(11, 13, 20, .76); backdrop-filter: blur(8px); border-bottom-right-radius: 14px;
+    display: grid; gap: 10px;
+  }
+  .num { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .caption h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; }
+  .caption h2 em, .intro h1 em, .epilogue h2 em { color: var(--warm); }
+  .caption p.line {
+    margin: 0; font-family: var(--display); font-size: clamp(1.05rem, 2.3vw, 1.25rem); line-height: 1.35; text-wrap: pretty;
+    opacity: 0; transform: translateY(4px); transition: opacity 1.4s ease, transform 1.4s ease;
+  }
+  .caption p.line.show { opacity: 1; transform: none; }
+  .caption p.hint { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+
+  .play { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .play .q { margin: 0; font-family: var(--display); font-size: 1.12rem; line-height: 1.35; color: var(--chalk); }
+  .play .q b { color: var(--warm); font-weight: 400; }
+  .slider { display: flex; align-items: center; gap: 12px; }
+  .slider input { flex: 1; min-width: 0; accent-color: var(--warm); }
+  .slider output { min-width: 4.5ch; text-align: right; font-size: 14px; color: var(--warm); font-variant-numeric: tabular-nums; }
+  .play .result { margin: 0; font-family: var(--display); font-size: 1.08rem; line-height: 1.35; color: var(--chalk); min-height: 1.35em; }
+  .play .result b { color: var(--warm); font-weight: 400; }
+
+  .nav {
+    position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; pointer-events: none;
+    padding-block: 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .nav > * { pointer-events: auto; }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dots button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--dim); background: transparent; cursor: pointer; }
+  .dots button[aria-current="true"] { background: var(--chalk); border-color: var(--chalk); }
+  .dots button:focus-visible, .btn:focus-visible, .rooms-link:focus-visible, .slider input:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 12px; color: var(--chalk); background: rgba(11, 13, 20, .6);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 13px; cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .btn:hover { border-color: var(--chalk); }
+  .btn.primary { border-color: var(--warm); color: var(--warm); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .play .btn { justify-self: start; }
+
+  .intro {
+    position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; text-align: center; gap: 22px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .intro .btn { pointer-events: auto; font-size: 13px; padding: 10px 18px; }
+  .intro h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 10vw, 6rem); line-height: .92; text-wrap: balance; }
+  .intro p { margin: 0; max-width: 30rem; font-family: var(--display); font-size: clamp(1.1rem, 2.6vw, 1.35rem); line-height: 1.35; color: var(--dim); }
+
+  .epilogue {
+    position: fixed; inset: 0; z-index: 2; overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 7vh) 120px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+  }
+  .epilogue .inner { max-width: 44rem; margin: 0 auto; display: grid; gap: 28px; }
+  .epilogue h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; text-wrap: balance; }
+  .epilogue .inner > p { margin: 0; font-family: var(--display); font-size: 1.25rem; line-height: 1.4; color: var(--dim); }
+  .epilogue .inner > p a { color: var(--warm); }
+  .eqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .eqs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 28px; align-items: baseline; padding-top: 18px; border-top: 1px solid var(--line); }
+  .eqs .math { font-family: var(--display); font-style: italic; font-size: clamp(1.2rem, 2.8vw, 1.55rem); overflow-x: auto; }
+  .eqs .math .op { font-style: normal; color: var(--dim); }
+  .eqs .gloss { font-family: var(--display); font-size: 1.15rem; line-height: 1.35; }
+  .eqs .gloss small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .rooms-link { font: inherit; color: var(--warm); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .score { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
+  .score h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.6rem; }
+  .score p { margin: 0; font-family: var(--display); font-size: 1.1rem; line-height: 1.4; }
+  .score ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-family: var(--display); font-size: 1.1rem; line-height: 1.35; }
+  .score ul span { display: block; font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
+  .score b { color: var(--warm); font-weight: 400; }
+  @media (max-width: 819px) {
+    .caption { width: auto; right: 0; max-height: 47%; border-bottom-right-radius: 0; gap: 8px; }
+    /* on phones the task replaces the second caption line and the hint, so the card fits above the stage */
+    .caption:has(.play:not([hidden])) :is(#c2, #chint) { display: none; }
+    .caption h2 { font-size: 1.9rem; }
+  }
+  @media (max-width: 640px) {
+    .eqs li { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #veil, .caption p.line { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+
+<section class="intro" id="intro">
+  <h1><em>Coincidences</em></h1>
+  <p>An exhibition in six rooms about what chance really looks like. It is lumpier, streakier and stranger than you expect. Guess first. Then watch.</p>
+  <button class="btn primary" id="begin" type="button">Enter</button>
+</section>
+
+<section class="caption" id="caption" hidden aria-live="polite">
+  <div class="num" id="cnum"></div>
+  <h2 id="ctitle"></h2>
+  <p class="line" id="c1"></p>
+  <p class="line" id="c2"></p>
+  <p class="line hint" id="chint"></p>
+  <div class="play" id="play" hidden>
+    <p class="q" id="q"></p>
+    <div class="slider" id="sliderRow">
+      <input type="range" id="guess" min="0" max="100" step="1" value="50" aria-label="Your guess">
+      <output id="gv" for="guess">50</output>
+    </div>
+    <p class="result" id="result"></p>
+    <button class="btn primary" id="act" type="button">Reveal</button>
+  </div>
+</section>
+
+<section class="epilogue" id="epilogue" hidden>
+  <div class="inner">
+    <div class="num">Epilogue</div>
+    <h2>Chance <em>clumps</em></h2>
+    <p>Six rooms, one surprise in different clothes: randomness is not evenly spread. Things that look like a pattern are often just chance doing what chance does.</p>
+    <div class="score" id="score"></div>
+    <ol class="eqs">
+      <li><div class="math">random <span class="op">≠</span> evenly spread</div>
+        <div class="gloss">Chance leaves clumps and empty gaps. Evenness is the fingerprint of a person.<small><button class="rooms-link" data-go="skies" type="button">I Two skies</button></small></div></li>
+      <li><div class="math">longest run in n flips <span class="op">≈</span> log₂ n</div>
+        <div class="gloss">In 100 flips, a run of six or seven is normal, not a hot hand.<small><button class="rooms-link" data-go="streaks" type="button">II Streaks</button></small></div></li>
+      <li><div class="math">P(dry) <span class="op">=</span> (1 <span class="op">−</span> 1/n)ⁿ <span class="op">≈</span> 1/e</div>
+        <div class="gloss">Scatter as many drops as tiles: a third stay dry, and a few get soaked.<small><button class="rooms-link" data-go="rain" type="button">III Rain</button></small></div></li>
+      <li><div class="math">aim, then look <span class="op">≠</span> look, then aim</div>
+        <div class="gloss">A cluster you found after looking proves nothing. Draw the target first.<small><button class="rooms-link" data-go="sharpshooter" type="button">IV The sharpshooter</button></small></div></li>
+      <li><div class="math">pairs <span class="op">=</span> n (n <span class="op">−</span> 1) / 2</div>
+        <div class="gloss">Count the pairs, not the people. 23 people make 253 chances for a match.<small><button class="rooms-link" data-go="birthdays" type="button">V Shared days</button></small></div></li>
+      <li><div class="math">P(a false alarm) <span class="op">=</span> 1 <span class="op">−</span> (1 <span class="op">−</span> α)ᵐ</div>
+        <div class="gloss">Test enough fair things and one of them will look rigged.<small><button class="rooms-link" data-go="tests" type="button">VI Many tests</button></small></div></li>
+    </ol>
+    <p>Two sister exhibitions: <a href="https://nmme.github.io/grains-of-belief/">Grains of Belief</a> on changing your mind by the right amount, and <a href="https://nmme.github.io/the-patient-guess/">The Patient Guess</a> on the Kalman filter. All three are part of <a href="https://nmme.github.io/">Seeing Through Noise</a>.</p>
+  </div>
+</section>
+
+<nav class="nav" id="nav" hidden>
+  <div class="dots" id="dots" aria-label="Rooms"></div>
+  <div class="actions">
+    <button class="btn" id="prev" type="button">Back</button>
+    <button class="btn primary" id="next" type="button">Next room</button>
+  </div>
+</nav>
+
+<div id="veil"></div>
+
+<script>
+// ================= basics =================
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+const WARM = [255, 170, 90], COOL = [110, 170, 255], CHALK = [233, 228, 218];
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, a).toFixed(3)})`;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+// The stage is the part of the screen the caption card doesn't cover: right of it on wide screens, below it on narrow ones.
+const WIDE = 820, NAV = 64;
+const STAGE = () => W >= WIDE ? [Math.min(W * 0.44, 560), 0, W, H - NAV] : [0, H * 0.47, W, H - NAV];
+const S = () => { const [x0, y0, x1, y1] = STAGE(); return Math.min(x1 - x0, y1 - y0) * 0.4; };
+const CTR = () => { const [x0, y0, x1, y1] = STAGE(); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+const toScreen = p => { const c = CTR(), s = S(); return [c[0] + s * p[0], c[1] + s * p[1]]; };
+const toWorld = (x, y) => { const c = CTR(), s = S(); return [(x - c[0]) / s, (y - c[1]) / s]; };
+const RX = () => { const [x0, , x1] = STAGE(); return Math.min(1.8, (x1 - x0) / 2 / S() * 0.88); };
+const RY = () => { const [, y0, , y1] = STAGE(); return Math.min(1.25, (y1 - y0) / 2 / S() * 0.8); };
+
+let relayout = 0;
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  const widthChanged = W !== innerWidth;
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  // rooms lay out their grids on enter; start the room over when the width changes (rotation), not when a phone's URL bar slides
+  if (widthChanged && current) { clearTimeout(relayout); relayout = setTimeout(() => current.enter(), 200); }
+}
+addEventListener("resize", resize);
+
+const scores = [];   // one entry per guess, summarised in the epilogue
+
+// ================= drawing =================
+// Every grain eases toward its targets: colour, opacity, ring. s is its size in world units.
+const grain = (x, y, s = 0.03) => ({ x, y, c: CHALK.slice(), tc: CHALK.slice(), a: 0, ta: 0, r: 0, tr: 0, s });
+function ease(gs, k = 0.08) {
+  for (const g of gs) {
+    g.a += (g.ta - g.a) * k; g.r += (g.tr - g.r) * k;
+    for (let i = 0; i < 3; i++) g.c[i] += (g.tc[i] - g.c[i]) * k;
+  }
+}
+function drawGrains(gs) {
+  const s = S();
+  for (const g of gs) {
+    if (g.a < 0.01 && g.r < 0.01) continue;
+    const q = toScreen([g.x, g.y]), px = Math.max(2, g.s * s);
+    ctx.fillStyle = rgba(g.c, g.a);
+    ctx.beginPath(); ctx.arc(q[0], q[1], px / 2, 0, 7); ctx.fill();
+    if (g.r > 0.02) { ctx.strokeStyle = rgba(CHALK, 0.8 * g.r); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q[0], q[1], px / 2 + 4, 0, 7); ctx.stroke(); }
+  }
+}
+function label(text, p, col = CHALK, size = 20, alpha = 0.95, align = "center") {
+  const q = toScreen(p);
+  ctx.font = `${size}px "Instrument Serif", Georgia, serif`; ctx.textAlign = align; ctx.fillStyle = rgba(col, alpha);
+  ctx.fillText(text, q[0], q[1]);
+}
+function ring(p, r, col, alpha, width = 1.5) {
+  const q = toScreen(p);
+  ctx.strokeStyle = rgba(col, alpha); ctx.lineWidth = width; ctx.beginPath(); ctx.arc(q[0], q[1], r * S(), 0, 7); ctx.stroke();
+}
+function rect([x0, x1, y0, y1], col, alpha, fill = false) {
+  const a = toScreen([x0, y0]), b = toScreen([x1, y1]);
+  if (fill) { ctx.fillStyle = rgba(col, alpha); ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); }
+  else { ctx.strokeStyle = rgba(col, alpha); ctx.lineWidth = 1; ctx.strokeRect(a[0] + .5, a[1] + .5, b[0] - a[0], b[1] - a[1]); }
+}
+
+// ================= the guessing card =================
+let unit = "";
+function ui({ q = "", slider = null, act = null, result = "" }) {
+  $("play").hidden = false;
+  $("q").innerHTML = q;
+  $("sliderRow").hidden = !slider;
+  if (slider) {
+    const s = $("guess");
+    s.min = slider.min; s.max = slider.max; s.value = slider.value; unit = slider.unit || "";
+    s.setAttribute("aria-label", slider.label); $("gv").textContent = s.value + unit;
+  }
+  $("act").hidden = !act; if (act) $("act").textContent = act;
+  $("result").innerHTML = result;
+}
+const guessValue = () => +$("guess").value;
+$("guess").addEventListener("input", () => { $("gv").textContent = $("guess").value + unit; });
+
+// ================= I · Two skies: chance clumps =================
+// "Looks random" points: each new point is the best of several candidates far from the others (Mitchell's best candidate).
+function evenPoints(n, [x0, x1, y0, y1]) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    let best = null, bd = -1;
+    for (let k = 0; k < 12; k++) {
+      const c = [rnd(x0, x1), rnd(y0, y1)], d = pts.reduce((m, p) => Math.min(m, dist(p, c)), Infinity);
+      if (d > bd) { bd = d; best = c; }
+    }
+    pts.push(best);
+  }
+  return pts;
+}
+const skiesRoom = (() => {
+  const N = 80, GAP = 0.07;
+  let gs, chanceSide, phase, picked, pairs, rounds = 0, right = 0;
+  const box = side => side ? [GAP, RX(), -RY() + 0.12, RY()] : [-RX(), -GAP, -RY() + 0.12, RY()];
+  function newRound() {
+    chanceSide = Math.random() < .5 ? 0 : 1; phase = "guess"; picked = null; pairs = [];
+    gs = [];
+    for (const side of [0, 1]) {
+      const b = box(side);
+      const pts = side === chanceSide ? Array.from({ length: N }, () => [rnd(b[0], b[1]), rnd(b[2], b[3])]) : evenPoints(N, b);
+      pts.forEach(p => { const g = grain(p[0], p[1], 0.035); g.ta = 0.85; g.side = side; gs.push(g); });
+    }
+    ui({ q: "One sky was scattered by pure chance. The other was placed by someone trying to make it look random. <b>Which one is chance?</b>",
+         result: "Tap the sky you believe." });
+  }
+  return {
+    enter() { newRound(); },
+    tap(p) {
+      if (phase !== "guess" || Math.abs(p[0]) < GAP || Math.abs(p[1]) > RY() + 0.1) return;
+      picked = p[0] < 0 ? 0 : 1; phase = "reveal";
+      const ok = picked === chanceSide; rounds++; if (ok) right++;
+      scores.push({ room: "skies", ok });
+      const b = box(0), close = 0.4 * Math.sqrt((b[1] - b[0]) * (b[3] - b[2]) / N);
+      for (let i = 0; i < gs.length; i++) for (let j = i + 1; j < gs.length; j++)
+        if (gs[i].side === gs[j].side && dist([gs[i].x, gs[i].y], [gs[j].x, gs[j].y]) < close) pairs.push([gs[i], gs[j]]);
+      gs.forEach(g => { g.tc = g.side === chanceSide ? WARM.slice() : COOL.slice(); });
+      const nc = pairs.filter(([a]) => a.side === chanceSide).length, ne = pairs.length - nc;
+      ui({ q: ok ? "<b>Right.</b> Chance is the lumpy one." : "That one was <b>placed by hand</b>. Chance is the lumpy one.",
+           result: `The chance sky has ${nc} close pairs, the placed one ${ne}. People avoid putting points close together; chance doesn't care. So far you've found chance in ${right} of ${rounds} ${rounds === 1 ? "round" : "rounds"}.`,
+           act: "Another pair of skies" });
+    },
+    act() { newRound(); },
+    frame() {
+      ease(gs, 0.05);
+      for (const side of [0, 1]) {
+        const b = box(side), on = picked === side;
+        rect(b, CHALK, on ? 0.5 : 0.14);
+        if (phase === "reveal") label(side === chanceSide ? "chance" : "placed by hand", [(b[0] + b[1]) / 2, b[2] - 0.05], side === chanceSide ? WARM : COOL, 20);
+      }
+      if (phase === "reveal") {
+        ctx.lineWidth = 1;
+        for (const [a, b] of pairs) {
+          const p = toScreen([a.x, a.y]), q = toScreen([b.x, b.y]);
+          ctx.strokeStyle = rgba(a.side === chanceSide ? WARM : COOL, 0.6); ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+        }
+      }
+      drawGrains(gs);
+    },
+  };
+})();
+
+// ================= II · Streaks: runs are normal =================
+function longestRun(f) {
+  let start = 0, len = 1, cur = 1;
+  for (let i = 1; i < f.length; i++) { cur = f[i] === f[i - 1] ? cur + 1 : 1; if (cur > len) { len = cur; start = i - cur + 1; } }
+  return [start, len];
+}
+const SIMS = 4000;
+const runStats = (() => {   // simulated once: how often does 100 flips contain a run of 6 or more?
+  let six = 0, sum = 0;
+  for (let k = 0; k < SIMS; k++) { const l = longestRun(Array.from({ length: 100 }, () => Math.random() < .5))[1]; sum += l; if (l >= 6) six++; }
+  return { six: six / SIMS, mean: sum / SIMS };
+})();
+const streakRoom = (() => {
+  let gs, flips, run, shown, phase, n;
+  function newRound() {
+    flips = Array.from({ length: 100 }, () => Math.random() < .5); run = longestRun(flips); phase = "guess"; shown = 0; n = 0;
+    const cols = RX() / RY() > 1.3 ? 20 : 10, rows = 100 / cols, gap = Math.min(2 * RX() / cols, 2 * RY() / rows) * 0.92;
+    gs = flips.map((_, i) => { const g = grain(((i % cols) - (cols - 1) / 2) * gap, (Math.floor(i / cols) - (rows - 1) / 2) * gap, gap * 0.55); g.ta = 0.12; return g; });
+    ui({ q: "A fair coin is about to be flipped <b>100 times</b>. What will the longest run of the same side be?",
+         slider: { min: 1, max: 20, value: 4, label: "Longest run, in flips" }, act: "Flip", result: "" });
+  }
+  return {
+    enter() { newRound(); },
+    act() {
+      if (phase === "done") return newRound();
+      if (phase !== "guess") return;
+      phase = "flip";
+      const g = guessValue(), [, len] = run;
+      scores.push({ room: "streaks", guess: g, truth: len });
+      ui({ q: `You guessed a run of <b>${g}</b>. Flipping…` });
+    },
+    frame() {
+      n++;
+      if (phase === "flip" && n % 2 === 0) {
+        const g = gs[shown]; g.tc = flips[shown] ? WARM.slice() : COOL.slice(); g.ta = 0.9;
+        if (++shown === 100) {
+          phase = "done";
+          const [s, len] = run, g = guessValue();
+          gs.forEach((q, i) => { const inRun = i >= s && i < s + len; q.tr = inRun ? 1 : 0; if (!inRun) q.ta = 0.35; });
+          const tip = g === run[1] ? "Spot on." : g < run[1] ? "Shorter than chance made it, like most people's guess." : g > run[1] + 2 ? "Longer than this round, but runs that long do happen." : "Close.";
+          ui({ q: `The longest run was <b>${len} ${flips[s] ? "warm" : "blue"} in a row</b>. You guessed ${g}. ${tip}`,
+               result: `In ${SIMS} simulated rounds of 100 flips, a run of 6 or more showed up ${Math.round(runStats.six * 100)}% of the time; the longest run averaged ${runStats.mean.toFixed(1)}. A streak like that is not a hot hand.`,
+               act: "Flip 100 more" });
+        }
+      }
+      ease(gs, 0.12); drawGrains(gs);
+    },
+  };
+})();
+
+// ================= III · Rain: Poisson clumping =================
+const rainRoom = (() => {
+  const N = 10;
+  let counts, drops, landed, phase, n, ripples, cell;
+  const tileBox = i => { const x0 = (i % N - N / 2) * cell, y0 = (Math.floor(i / N) - N / 2) * cell; return [x0 + 0.004, x0 + cell - 0.004, y0 + 0.004, y0 + cell - 0.004]; };
+  function newRound() {
+    cell = Math.min(2 * RX(), 2 * RY()) / N; phase = "guess"; landed = 0; n = 0; ripples = [];
+    counts = new Array(N * N).fill(0);
+    drops = Array.from({ length: 100 }, () => { const x = rnd(-N / 2, N / 2) * cell, y = rnd(-N / 2, N / 2) * cell; return { p: [x, y], i: Math.min(N - 1, Math.floor(x / cell + N / 2)) + N * Math.min(N - 1, Math.floor(y / cell + N / 2)) }; });
+    ui({ q: "<b>100 raindrops</b> fall on <b>100 tiles</b>, each drop anywhere at random. How many tiles stay dry?",
+         slider: { min: 0, max: 100, value: 5, label: "Dry tiles" }, act: "Let it rain", result: "" });
+  }
+  return {
+    enter() { newRound(); },
+    act() {
+      if (phase === "done") return newRound();
+      if (phase !== "guess") return;
+      phase = "rain"; ui({ q: `You guessed <b>${guessValue()}</b> dry tiles. Raining…` });
+    },
+    frame() {
+      n++;
+      if (phase === "rain" && n % 2 === 0) {
+        const d = drops[landed++]; counts[d.i]++; ripples.push({ p: d.p, t: 0 });
+        if (landed === 100) {
+          phase = "done";
+          const dry = counts.filter(c => c === 0).length, soaked = counts.filter(c => c >= 3).length, g = guessValue();
+          scores.push({ room: "rain", guess: g, truth: dry });
+          ui({ q: `<b>${dry}</b> tiles stayed dry and <b>${soaked}</b> got three drops or more. You guessed ${g}.`,
+               result: "On average about 37 stay dry: a tile misses one drop with chance 99/100, and all hundred with 0.99¹⁰⁰ ≈ 0.37, about 1/e. Even rain clumps.",
+               act: "Rain again" });
+        }
+      }
+      for (let i = 0; i < N * N; i++) {
+        const c = counts[i], b = tileBox(i);
+        if (c) rect(b, WARM, [0, 0.16, 0.36, 0.62, 0.8][Math.min(c, 4)], true);
+        else if (phase === "done") rect(b, COOL, 0.2, true);
+        rect(b, CHALK, 0.1);
+      }
+      ripples = ripples.filter(r => ++r.t < 40);
+      for (const r of ripples) ring(r.p, 0.01 + r.t * 0.004, CHALK, 0.8 * (1 - r.t / 40), 1);
+    },
+  };
+})();
+
+// ================= IV · The sharpshooter: finding a target after looking =================
+const sharpRoom = (() => {
+  const N = 150, R = 0.2;
+  let gs, phase, aim, n, found = [];
+  const expected = () => N * Math.PI * R * R / (4 * RX() * RY());   // shortcut: ignores rings that poke over the edge
+  const inside = c => gs.filter(g => dist([g.x, g.y], c) < R).length;
+  function scatter(delay) {
+    gs = Array.from({ length: N }, () => { const g = grain(rnd(-RX(), RX()), rnd(-RY(), RY()), 0.03); g.d = delay ? Math.random() * 90 : 0; return g; });
+  }
+  function look() {
+    phase = "look"; aim = null; n = 0; scatter(false);
+    ui({ q: "150 points, scattered by chance. Somewhere there is a suspicious cluster. <b>Tap to put a ring around it.</b>",
+         result: `A ring this size catches ${expected().toFixed(1)} points on average.` });
+  }
+  return {
+    enter() { found = []; look(); },
+    tap(p) {
+      if (phase === "look" || phase === "looked") {
+        aim = p; phase = "looked";
+        const k = inside(p), ratio = k / expected();
+        found[0] = ratio;
+        gs.forEach(g => { const inR = dist([g.x, g.y], p) < R; g.tc = inR ? WARM.slice() : CHALK.slice(); });
+        ui({ q: `Your ring caught <b>${k}</b> points: ${ratio.toFixed(1)}× the average. A hotspot? You can move it.`,
+             result: "Now try it the honest way: put the ring down first, then let the points fall.", act: "Aim first" });
+      } else if (phase === "aim") {
+        aim = p; phase = "fall"; n = 0; scatter(true);
+        ui({ q: "Ring placed. Now the points fall…" });
+      }
+    },
+    act() {
+      if (phase === "looked") { phase = "aim"; aim = null; gs = []; ui({ q: "The sky is empty. <b>Tap to put your ring down first.</b>", result: "Pick any spot you like." }); }
+      else if (phase === "done") look();
+    },
+    frame() {
+      n++;
+      for (const g of gs) if (g.d <= n && g.ta === 0) { g.ta = 0.85; g.tc = aim && dist([g.x, g.y], aim) < R ? WARM.slice() : CHALK.slice(); }
+      if (phase === "fall" && n > 110) {
+        phase = "done";
+        const k = inside(aim), ratio = k / expected();
+        found[1] = ratio;
+        scores.push({ room: "sharp", after: found[0], before: ratio });
+        ui({ q: `Aiming first, your ring caught <b>${k}</b>: ${ratio.toFixed(1)}× the average.`,
+             result: `Looking first, you found ${found[0].toFixed(1)}×. Every scatter has a densest spot; finding it after looking proves nothing. That's the Texas sharpshooter: shoot the barn, then paint the target.`,
+             act: "Look at a new scatter" });
+      }
+      ease(gs, 0.1); drawGrains(gs);
+      if (aim) ring(aim, R, WARM, 0.9);
+    },
+  };
+})();
+
+// ================= V · Shared days: the birthday problem =================
+const MONTHS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+const dayName = d => new Date(2025, 0, 1 + d).toLocaleDateString("en", { month: "short", day: "numeric" });
+const P23 = 1 - Array.from({ length: 23 }, (_, k) => (365 - k) / 365).reduce((a, b) => a * b, 1);
+const daysRoom = (() => {
+  let people, gs, phase, n, rooms, roomGs, match, Rr;
+  const ang = d => d / 365 * 2 * Math.PI - Math.PI / 2;
+  function newRound() {
+    Rr = 0.78 * Math.min(RX(), RY()); phase = "guess"; n = 0; match = null;
+    people = Array.from({ length: 23 }, () => Math.floor(Math.random() * 365));
+    const stack = {};
+    gs = people.map(d => { const k = stack[d] = (stack[d] || 0) + 1, r = Rr + 0.06 * k; const g = grain(r * Math.cos(ang(d)), r * Math.sin(ang(d)), 0.05); g.day = d; return g; });
+    rooms = Array.from({ length: 200 }, () => { const s = new Set(); for (let i = 0; i < 23; i++) { const d = Math.floor(Math.random() * 365); if (s.has(d)) return true; s.add(d); } return false; });
+    const cols = 20, cellW = 1.15 * Rr / cols;
+    roomGs = rooms.map((_, i) => grain(((i % cols) - (cols - 1) / 2) * cellW, (Math.floor(i / cols) - 4.5) * cellW, cellW * 0.6));
+    ui({ q: "<b>23 people</b> walk into a room. What are the chances that two of them share a birthday?",
+         slider: { min: 0, max: 100, value: 10, unit: "%", label: "Chance of a shared birthday, in percent" }, act: "Open the door", result: "" });
+  }
+  return {
+    enter() { newRound(); },
+    act() {
+      if (phase === "done") return newRound();
+      if (phase !== "guess") return;
+      phase = "arrive"; n = 0;
+      scores.push({ room: "birthdays", guess: guessValue(), truth: P23 * 100 });
+      ui({ q: `You guessed <b>${guessValue()}%</b>. Here they come…` });
+    },
+    frame() {
+      n++;
+      if (phase === "arrive" && n % 7 === 0) {
+        const k = n / 7 - 1, g = gs[k]; g.ta = 0.9;
+        const twin = gs.slice(0, k).filter(o => o.day === g.day);
+        if (twin.length) { [g, ...twin].forEach(o => { o.tc = WARM.slice(); o.tr = 1; }); match = match ?? g.day; }
+        if (k === 22) { phase = "rooms"; n = 0; }
+      }
+      if (phase === "rooms") {
+        for (let i = 0; i < 3; i++) { const k = 3 * n - 3 + i; if (k >= 0 && k < 200) { roomGs[k].tc = rooms[k] ? WARM.slice() : COOL.slice(); roomGs[k].ta = 0.85; } }
+        if (3 * n >= 200) {
+          phase = "done";
+          const k = rooms.filter(Boolean).length;
+          ui({ q: `${match !== null ? `This room has a shared birthday: <b>${dayName(match)}</b>.` : "No shared birthday in this room."} Then 200 more rooms: <b>${k}</b> had a match.`,
+               result: `The exact chance is ${(P23 * 100).toFixed(1)}%. You guessed ${guessValue()}%. It feels small because you think of 23 people; but 23 people make 253 pairs, and every pair is a chance.`,
+               act: "Another room" });
+        }
+      }
+      // the year
+      ctx.lineWidth = 1; ctx.strokeStyle = rgba(CHALK, 0.25);
+      const c = toScreen([0, 0]); ctx.beginPath(); ctx.arc(c[0], c[1], Rr * S(), 0, 7); ctx.stroke();
+      MONTHS.forEach((d, i) => {
+        const a = ang(d), p = toScreen([Rr * Math.cos(a), Rr * Math.sin(a)]), q = toScreen([(Rr - 0.06) * Math.cos(a), (Rr - 0.06) * Math.sin(a)]);
+        ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+        const m = ang(d + 15);
+        label("JFMAMJJASOND"[i], [(Rr - 0.13) * Math.cos(m), (Rr - 0.13) * Math.sin(m) + 0.02], CHALK, 14, 0.4);
+      });
+      ease(gs, 0.1); drawGrains(gs);
+      ease(roomGs, 0.12); drawGrains(roomGs);
+      if (match !== null) { const a = ang(match), r = Rr + 0.3; label(dayName(match), [r * Math.cos(a), r * Math.sin(a) + 0.02], WARM, 18); }
+    },
+  };
+})();
+
+// ================= VI · Many tests: the look-elsewhere effect =================
+const ALPHA = (() => { let c = 1, s = 0; for (let k = 0; k <= 5; k++) { s += c; c = c * (20 - k) / (k + 1); } return 2 * s / 2 ** 20; })();  // P(≤5 or ≥15 heads of 20)
+const PANY = 1 - (1 - ALPHA) ** 60;
+const testsRoom = (() => {
+  let coins, gs, phase, n, f;
+  function newRound() {
+    phase = "guess"; n = 0; f = 0;
+    const cols = RX() / RY() > 1.2 ? 12 : 6, rows = 60 / cols, cw = 2 * RX() / cols, ch = 2 * RY() / rows, d = Math.min(cw / 6, ch / 5.5);
+    coins = Array.from({ length: 60 }, (_, i) => ({ c: [-RX() + (i % cols + 0.5) * cw, -RY() + (Math.floor(i / cols) + 0.5) * ch], flips: Array.from({ length: 20 }, () => Math.random() < .5), d }));
+    gs = [];
+    coins.forEach(coin => { coin.gs = coin.flips.map((_, k) => { const g = grain(coin.c[0] + ((k % 5) - 2) * d, coin.c[1] + (Math.floor(k / 5) - 1.5) * d, d * 0.6); g.ta = 0.1; gs.push(g); return g; }); });
+    ui({ q: `<b>60 fair coins</b>, each flipped 20 times. A coin looks rigged if it lands the same way 15 times or more, which a fair coin does only ${(ALPHA * 100).toFixed(0)}% of the time. What are the chances that <b>at least one</b> looks rigged?`,
+         slider: { min: 0, max: 100, value: 20, unit: "%", label: "Chance that at least one coin looks rigged, in percent" }, act: "Flip all 60", result: "" });
+  }
+  return {
+    enter() { newRound(); },
+    act() {
+      if (phase === "done") return newRound();
+      if (phase !== "guess") return;
+      phase = "flip"; scores.push({ room: "tests", guess: guessValue(), truth: PANY * 100 });
+      ui({ q: `You guessed <b>${guessValue()}%</b>. Flipping…` });
+    },
+    frame() {
+      n++;
+      if (phase === "flip" && n % 4 === 0) {
+        coins.forEach(coin => { const g = coin.gs[f]; g.tc = coin.flips[f] ? WARM.slice() : COOL.slice(); g.ta = 0.85; });
+        if (++f === 20) {
+          phase = "done";
+          coins.forEach(coin => { const h = coin.flips.filter(Boolean).length; coin.rigged = h >= 15 || h <= 5; coin.h = h; if (!coin.rigged) coin.gs.forEach(g => { g.ta = 0.3; }); });
+          const k = coins.filter(c => c.rigged).length;
+          ui({ q: `<b>${k}</b> of 60 coins ${k === 1 ? "looks" : "look"} rigged. Every single one is fair.`,
+               result: `Test 60 fair things at ${(ALPHA * 100).toFixed(0)}% each and at least one false alarm turns up ${Math.round(PANY * 100)}% of the time. You guessed ${guessValue()}%. That's why one surprising result among many tests means little.`,
+               act: "Test 60 new coins" });
+        }
+      }
+      ease(gs, 0.12); drawGrains(gs);
+      if (phase === "done") coins.filter(c => c.rigged).forEach(c => {
+        ring(c.c, c.d * 2.9, WARM, 0.85);
+        label(`${Math.max(c.h, 20 - c.h)} of 20`, [c.c[0], c.c[1] + c.d * 4.1], WARM, 14);
+      });
+    },
+  };
+})();
+
+// ================= intro and epilogue backdrops =================
+// Specks drift by chance; nearby ones join into constellations nobody drew.
+function constellation() {
+  let specks = [];
+  return {
+    enter() { specks = Array.from({ length: 150 }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: rnd(-.15, .15), vy: rnd(-.15, .15) })); },
+    frame() {
+      for (const s of specks) { s.x = (s.x + s.vx + W) % W; s.y = (s.y + s.vy + H) % H; }
+      ctx.lineWidth = 1;
+      for (let i = 0; i < specks.length; i++) for (let j = i + 1; j < specks.length; j++) {
+        const d = Math.hypot(specks[i].x - specks[j].x, specks[i].y - specks[j].y);
+        if (d < 55) { ctx.strokeStyle = rgba(WARM, 0.35 * (1 - d / 55)); ctx.beginPath(); ctx.moveTo(specks[i].x, specks[i].y); ctx.lineTo(specks[j].x, specks[j].y); ctx.stroke(); }
+      }
+      for (const s of specks) { ctx.fillStyle = rgba(CHALK, 0.5); ctx.fillRect(s.x - 1, s.y - 1, 2, 2); }
+    },
+  };
+}
+const introRoom = constellation();
+const epilogueRoom = (() => {
+  const bg = constellation();
+  return {
+    frame: bg.frame,
+    enter() {
+      bg.enter();
+      const box = $("score"), by = r => scores.filter(s => s.room === r), items = [];
+      const skies = by("skies"); if (skies.length) items.push(["Two skies", `You picked chance <b>${skies.filter(s => s.ok).length} of ${skies.length}</b> times.`]);
+      const st = by("streaks"); if (st.length) items.push(["Streaks", `You guessed runs of <b>${avg(st.map(s => s.guess)).toFixed(1)}</b> on average; chance made <b>${avg(st.map(s => s.truth)).toFixed(1)}</b>.`]);
+      const rn = by("rain"); if (rn.length) items.push(["Rain", `You guessed <b>${avg(rn.map(s => s.guess)).toFixed(0)}</b> dry tiles on average; it was <b>${avg(rn.map(s => s.truth)).toFixed(0)}</b>.`]);
+      const sh = by("sharp"); if (sh.length) items.push(["The sharpshooter", `Looking first, your rings found <b>${avg(sh.map(s => s.after)).toFixed(1)}×</b> the average. Aiming first, <b>${avg(sh.map(s => s.before)).toFixed(1)}×</b>.`]);
+      const bd = by("birthdays"); if (bd.length) items.push(["Shared days", `You guessed <b>${bd[0].guess}%</b> the first time. It's ${bd[0].truth.toFixed(1)}%.`]);
+      const ts = by("tests"); if (ts.length) items.push(["Many tests", `You guessed <b>${ts[0].guess}%</b> the first time. It's ${ts[0].truth.toFixed(0)}%.`]);
+      box.innerHTML = items.length
+        ? `<h3>What your gut expected</h3><ul>${items.map(([t, s]) => `<li><span>${t}</span>${s}</li>`).join("")}</ul>`
+        : `<h3>What your gut expected</h3><p>You didn't guess in any room. Go back and try a few: the point is to feel how far off the first guesses are.</p>`;
+    },
+  };
+})();
+
+// ================= the exhibition =================
+const ROOMS = [
+  { id: "", room: introRoom, intro: true },
+  { id: "skies", num: "Room I", title: "Two skies", room: skiesRoom,
+    lines: ["Two skies full of stars. Chance scattered one of them. A person arranged the other, trying to make it look random.",
+            "Most people know randomness when they see it. Most people pick the wrong sky."],
+    hint: "Tap the sky you think is chance." },
+  { id: "streaks", num: "Room II", title: "Streaks", room: streakRoom,
+    lines: ["A fair coin, flipped a hundred times. Warm for one side, blue for the other.",
+            "Somewhere in there it will land the same way again and again. How long can a run get before it stops looking fair?"],
+    hint: "Set your guess, then flip." },
+  { id: "rain", num: "Room III", title: "Rain", room: rainRoom,
+    lines: ["A hundred tiles and a hundred raindrops. Every drop falls anywhere, with no memory of where the others fell.",
+            "You might expect about one drop per tile. Watch how unfair fair rain is."],
+    hint: "Set your guess, then let it rain." },
+  { id: "sharpshooter", num: "Room IV", title: "The sharpshooter", room: sharpRoom,
+    lines: ["A man fires at a barn, then paints a target around the tightest cluster of holes. What a shot.",
+            "Clusters in random scatter are easy to find, and easy to mistake for a cause."],
+    hint: "Tap to place your ring." },
+  { id: "birthdays", num: "Room V", title: "Shared days", room: daysRoom,
+    lines: ["Around the circle: one year, January at the top. People take their place on their birthday.",
+            "A shared birthday feels like a coincidence. It's much more common than it feels."],
+    hint: "Set your guess, then open the door." },
+  { id: "tests", num: "Room VI", title: "Many tests", room: testsRoom,
+    lines: ["Sixty coins, all fair, each flipped twenty times. A test flags any coin that looks rigged.",
+            "Each test is rarely wrong. But there are sixty of them."],
+    hint: "Set your guess, then flip all of them." },
+  { id: "epilogue", room: epilogueRoom, epilogue: true },
+];
+
+let idx = -1, current = null, timers = [], switching = false;
+const dots = $("dots");
+ROOMS.forEach((r, i) => {
+  if (!r.title) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", `${r.num}: ${r.title}`); b.title = r.title;
+  b.addEventListener("click", () => go(i));
+  dots.appendChild(b);
+});
+
+function show(i) {
+  idx = i; const r = ROOMS[i]; current = r.room;
+  timers.forEach(clearTimeout); timers = [];
+  $("intro").hidden = !r.intro;
+  $("epilogue").hidden = !r.epilogue;
+  $("caption").hidden = !r.title;
+  $("nav").hidden = !!r.intro;
+  $("prev").disabled = i <= 1;
+  $("next").hidden = !!r.epilogue;
+  $("next").textContent = ROOMS[i + 1]?.epilogue ? "Leave the exhibition" : "Next room";
+  $("play").hidden = true;
+  dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
+  if (r.title) {
+    $("cnum").textContent = `${r.num} of VI`;
+    $("ctitle").innerHTML = `<em>${r.title}</em>`;
+    $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
+    ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));
+    timers.push(setTimeout(() => $("c1").classList.add("show"), 400));
+    timers.push(setTimeout(() => $("c2").classList.add("show"), 3200));
+    timers.push(setTimeout(() => $("chint").classList.add("show"), 4600));
+  }
+  current.enter();
+}
+
+function go(i) {
+  if (i < 0 || i >= ROOMS.length || i === idx || switching) return;
+  switching = true;
+  const veil = $("veil"), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  veil.classList.add("on");
+  setTimeout(() => {
+    show(i);
+    if (location.hash.slice(1) !== ROOMS[i].id) history.replaceState(null, "", ROOMS[i].id ? "#" + ROOMS[i].id : location.pathname + location.search);
+    veil.classList.remove("on");
+    switching = false;
+  }, reduce ? 20 : 750);
+}
+
+// ---------- input ----------
+let downAt = 0, downPos = null;
+cv.addEventListener("pointerdown", e => { downAt = performance.now(); downPos = [e.clientX, e.clientY]; });
+const release = () => {
+  if (downAt && performance.now() - downAt < 500 && downPos) current?.tap?.(toWorld(downPos[0], downPos[1]));
+  downAt = 0; downPos = null;
+};
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", () => { downAt = 0; downPos = null; });
+addEventListener("keydown", e => {
+  if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter")) return;
+  if (e.target instanceof HTMLInputElement && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
+  if (e.code === "ArrowRight" || e.code === "PageDown") go(idx === 0 ? 1 : idx + 1);
+  else if (e.code === "ArrowLeft" || e.code === "PageUp") { if (idx > 1) go(idx - 1); }
+});
+$("act").addEventListener("click", () => current?.act?.());
+$("begin").addEventListener("click", () => go(1));
+$("next").addEventListener("click", () => go(idx + 1));
+$("prev").addEventListener("click", () => go(idx - 1));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(ROOMS.findIndex(r => r.id === b.dataset.go))));
+addEventListener("hashchange", () => { const i = ROOMS.findIndex(r => r.id === location.hash.slice(1)); if (i >= 0) go(i); });
+
+// ---------- loop ----------
+function loop() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H);
+  current?.frame();
+  requestAnimationFrame(loop);
+}
+
+// ---------- self-check: the closed-form numbers the rooms quote ----------
+console.assert(Math.abs(P23 - 0.5073) < 1e-3, "birthday chance");
+console.assert(Math.abs(ALPHA - 0.0414) < 1e-3, "rigged-coin threshold");
+console.assert(longestRun([1, 1, 0, 0, 0, 1])[1] === 3 && longestRun([1, 1, 0, 0, 0, 1])[0] === 2, "longest run");
+
+resize();
+const start = ROOMS.findIndex(r => r.id && r.id === location.hash.slice(1));
+show(start > 0 ? start : 0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

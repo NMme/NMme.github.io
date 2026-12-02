@@ -8,6 +8,7 @@ Interactive exhibitions about guessing well under uncertainty.
 |---|---|---|
 | The Patient Guess | the Kalman filter, in six rooms | https://nmme.github.io/the-patient-guess/ |
 | Grains of Belief | Bayesian probability, in six rooms | https://nmme.github.io/grains-of-belief/ |
+| Coincidences | what randomness really looks like, in six rooms | https://nmme.github.io/coincidences/ |
 
 Each exhibition is one self-contained HTML file in its folder; open it in a browser to run it locally.
 Rooms can be linked directly with a hash, e.g. `grains-of-belief/#rare`.
