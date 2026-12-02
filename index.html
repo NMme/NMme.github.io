@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seeing Through Noise</title>
+<meta name="description" content="Interactive exhibitions about guessing well under uncertainty: the Kalman filter and Bayesian belief.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --ink: #0b0d14; --chalk: #e9e4da; --dim: #8a8fa3; --warm: #ffaa5a; --line: rgba(233, 228, 218, 0.18);
+    --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    color-scheme: dark;
+  }
+  html, body { min-height: 100%; }
+  body { margin: 0; background: var(--ink); color: var(--chalk); font-family: var(--mono); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+  main {
+    position: relative; z-index: 1; max-width: 46rem; margin: 0 auto; display: grid; gap: 36px;
+    padding: calc(env(safe-area-inset-top, 0px) + 12vh) max(20px, env(safe-area-inset-right, 0px)) 80px max(20px, env(safe-area-inset-left, 0px));
+  }
+  .num { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 10vw, 6rem); line-height: .92; text-wrap: balance; }
+  h1 em { color: var(--warm); }
+  .lede { margin: 0; max-width: 32rem; font-family: var(--display); font-size: clamp(1.15rem, 2.6vw, 1.4rem); line-height: 1.35; color: var(--dim); }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+  li { border-top: 1px solid var(--line); }
+  li:last-child { border-bottom: 1px solid var(--line); }
+  a.room { display: grid; gap: 8px; padding: 26px 0; color: inherit; text-decoration: none; }
+  a.room h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; transition: color .3s ease; }
+  a.room p { margin: 0; font-family: var(--display); font-size: 1.2rem; line-height: 1.35; color: var(--dim); }
+  a.room:hover h2, a.room:focus-visible h2 { color: var(--warm); }
+  a.room:focus-visible { outline: 1px solid var(--warm); outline-offset: 6px; }
+  footer { font-size: 11.5px; color: var(--dim); }
+  footer a { color: var(--dim); }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<main>
+  <div class="num">Two exhibitions</div>
+  <h1>Seeing <em>through</em> noise</h1>
+  <p class="lede">You only ever get glimpses. These rooms are about guessing well anyway: patiently, a little at a time, and knowing how sure you are.</p>
+  <ul>
+    <li><a class="room" href="the-patient-guess/">
+      <span class="num">Six rooms · the Kalman filter</span>
+      <h2>The Patient Guess</h2>
+      <p>Follow something you can only glimpse, and find out at the end that you already know the five equations.</p>
+    </a></li>
+    <li><a class="room" href="grains-of-belief/">
+      <span class="num">Six rooms · Bayesian probability</span>
+      <h2>Grains of Belief</h2>
+      <p>Belief as a cloud of grains. Evidence never moves a grain, it only makes some brighter. Guess first, then watch.</p>
+    </a></li>
+  </ul>
+  <footer>MIT licensed · <a href="https://github.com/NMme/NMme.github.io">source</a></footer>
+</main>
+<script>
+// Ambient: a hidden point wanders, chalk glimpses scatter around it, a warm guess leans toward each one.
+const cv = document.getElementById("c"), cx = cv.getContext("2d");
+let W, H, dpr;
+const fit = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+addEventListener("resize", fit); fit();
+const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+let t = Math.random() * 100, gx = W * .7, gy = H * .5;
+const glimpses = [], trail = [];
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function frame() {
+  t += .0025;
+  const tx = W * (.62 + .26 * Math.sin(t * 1.3) * Math.cos(t * .7)), ty = H * (.5 + .32 * Math.sin(t * 1.9 + 1));
+  if (Math.random() < .25) {
+    const z = [tx + randn() * 40, ty + randn() * 40];
+    glimpses.push({ x: z[0], y: z[1], a: 1 });
+    gx += .12 * (z[0] - gx); gy += .12 * (z[1] - gy);
+  }
+  trail.push([gx, gy]); if (trail.length > 260) trail.shift();
+  cx.clearRect(0, 0, W, H);
+  for (const g of glimpses) { g.a *= .975; cx.fillStyle = `rgba(233,228,218,${.35 * g.a})`; cx.fillRect(g.x - 1, g.y - 1, 2, 2); }
+  while (glimpses.length && glimpses[0].a < .02) glimpses.shift();
+  cx.lineWidth = 1.4;
+  for (let i = 1; i < trail.length; i++) {
+    cx.strokeStyle = `rgba(255,170,90,${.5 * i / trail.length})`;
+    cx.beginPath(); cx.moveTo(...trail[i - 1]); cx.lineTo(...trail[i]); cx.stroke();
+  }
+  cx.fillStyle = "#ffaa5a"; cx.beginPath(); cx.arc(gx, gy, 3, 0, 7); cx.fill();
+  if (!still) requestAnimationFrame(frame);
+}
+frame();
+</script>
+</body>
+</html>

@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Patient Guess</title>
+<meta name="description" content="An exhibition in six rooms that builds an intuition for the Kalman filter, from a drifting point to a harmonograph drawn out of noise.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one full-bleed canvas per room; a quiet caption card top-left, room navigation along the bottom.
+     Colour carries meaning in every room: chalk = glimpses, warm = a confident guess, blue = doubt, white = the hidden truth.
+     Single dark look by choice. */
+  :root {
+    --ink: #0b0d14;
+    --chalk: #e9e4da;
+    --dim: #8a8fa3;
+    --warm: #ffaa5a;
+    --cool: #6eaaff;
+    --teal: #2fb3a6;
+    --line: rgba(233, 228, 218, 0.18);
+    --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; }
+  body { background: var(--ink); color: var(--chalk); overflow: hidden; font-family: var(--mono); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  #veil { position: fixed; inset: 0; z-index: 5; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+  #veil.on { opacity: 1; }
+
+  .caption {
+    position: fixed; z-index: 2; top: 0; left: 0; max-width: 33rem;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 18px) 18px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    background: rgba(11, 13, 20, .74); backdrop-filter: blur(8px); border-bottom-right-radius: 14px;
+    display: grid; gap: 10px;
+  }
+  .num { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .caption h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; }
+  .caption h2 em, .intro h1 em, .epilogue h2 em { color: var(--warm); }
+  .caption p {
+    margin: 0; font-family: var(--display); font-size: clamp(1.05rem, 2.3vw, 1.28rem); line-height: 1.35; text-wrap: pretty;
+    opacity: 0; transform: translateY(4px); transition: opacity 1.4s ease, transform 1.4s ease;
+  }
+  .caption p.show { opacity: 1; transform: none; }
+  .caption p.hint { font-family: var(--mono); font-size: 11.5px; color: var(--dim); letter-spacing: .02em; }
+  .caption p.hint kbd { font: inherit; color: var(--chalk); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+  .gauge { display: grid; gap: 6px; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .track { position: relative; height: 2px; margin-top: 6px; background: linear-gradient(90deg, var(--cool), var(--warm)); }
+  #gmark { position: absolute; top: 50%; width: 11px; height: 11px; border-radius: 50%; background: var(--chalk); transform: translate(-50%, -50%); }
+  .glabels { display: flex; justify-content: space-between; gap: 12px; }
+
+  .nav {
+    position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; pointer-events: none;
+    padding-block: 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .nav > * { pointer-events: auto; }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dots button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--dim); background: transparent; cursor: pointer; }
+  .dots button[aria-current="true"] { background: var(--chalk); border-color: var(--chalk); }
+  .dots button:focus-visible, .btn:focus-visible, .rooms-link:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 12px; color: var(--chalk); background: rgba(11, 13, 20, .6);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 13px; cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .btn:hover { border-color: var(--chalk); }
+  .btn[aria-pressed="true"] { background: rgba(233, 228, 218, .12); border-color: var(--chalk); }
+  .btn.primary { border-color: var(--warm); color: var(--warm); }
+  .btn:disabled { opacity: .35; cursor: default; }
+
+  .intro {
+    position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; text-align: center; gap: 22px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .intro .btn { pointer-events: auto; font-size: 13px; padding: 10px 18px; }
+  .intro h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 10vw, 6rem); line-height: .92; text-wrap: balance; }
+  .intro p { margin: 0; max-width: 30rem; font-family: var(--display); font-size: clamp(1.1rem, 2.6vw, 1.35rem); line-height: 1.35; color: var(--dim); }
+
+  .epilogue {
+    position: fixed; inset: 0; z-index: 2; overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 7vh) 120px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+  }
+  .epilogue .inner { max-width: 44rem; margin: 0 auto; display: grid; gap: 28px; }
+  .epilogue h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; }
+  .epilogue > .inner > p { margin: 0; font-family: var(--display); font-size: 1.25rem; line-height: 1.4; color: var(--dim); }
+  .eqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .eqs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 28px; align-items: baseline; padding-top: 18px; border-top: 1px solid var(--line); }
+  .eqs .math { font-family: var(--display); font-style: italic; font-size: clamp(1.3rem, 3vw, 1.7rem); white-space: nowrap; overflow-x: auto; }
+  .eqs .math .op { font-style: normal; color: var(--dim); }
+  .eqs .gloss { font-family: var(--display); font-size: 1.15rem; line-height: 1.35; }
+  .eqs .gloss small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .rooms-link { font: inherit; color: var(--warm); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .epilogue .inner > p a { color: var(--warm); }
+  .legend { font-size: 11.5px; color: var(--dim); line-height: 1.7; }
+  .legend b { color: var(--chalk); font-weight: 500; }
+  @media (max-width: 640px) {
+    .eqs li { grid-template-columns: minmax(0, 1fr); }
+    .caption { max-width: none; right: 0; border-bottom-right-radius: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #veil, .caption p { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="c" aria-hidden="true"></canvas>
+
+<section class="intro" id="intro">
+  <h1>The Patient <em>Guess</em></h1>
+  <p>An exhibition in six rooms about seeing through noise. Nothing to study. Just watch what the warm line does.</p>
+  <button class="btn primary" id="begin" type="button">Enter</button>
+</section>
+
+<section class="caption" id="caption" hidden aria-live="polite">
+  <div class="num" id="cnum"></div>
+  <h2 id="ctitle"></h2>
+  <p id="c1"></p>
+  <p id="c2"></p>
+  <div class="gauge" id="gauge" hidden>
+    <div class="track"><span id="gmark"></span></div>
+    <div class="glabels"><span>trust the motion</span><span>trust the glimpses</span></div>
+    <div id="gread"></div>
+  </div>
+  <p class="hint" id="chint"></p>
+</section>
+
+<section class="epilogue" id="epilogue" hidden>
+  <div class="inner">
+    <div class="num">Epilogue</div>
+    <h2>You already know <em>the Kalman filter</em></h2>
+    <p>Those six rooms were five lines of arithmetic, repeated forever. Here they are, with what you saw them do.</p>
+    <ol class="eqs">
+      <li><div class="math">x̂ <span class="op">←</span> F x̂</div>
+        <div class="gloss">Keep moving the way you were moving.<small>predict · <button class="rooms-link" data-go="drift" type="button">I Drift</button></small></div></li>
+      <li><div class="math">P <span class="op">←</span> F P Fᵀ <span class="op">+</span> Q</div>
+        <div class="gloss">While you aren't looking, doubt grows.<small>predict · <button class="rooms-link" data-go="doubt" type="button">III Doubt</button></small></div></li>
+      <li><div class="math">K <span class="op">←</span> P Hᵀ (H P Hᵀ <span class="op">+</span> R)⁻¹</div>
+        <div class="gloss">Decide how much a glimpse is worth: more when you doubt yourself, less when the glimpses are noisy.<small>update · <button class="rooms-link" data-go="trust" type="button">II Trust</button> · <button class="rooms-link" data-go="many" type="button">V Many</button></small></div></li>
+      <li><div class="math">x̂ <span class="op">←</span> x̂ <span class="op">+</span> K (z <span class="op">−</span> H x̂)</div>
+        <div class="gloss">Lean toward what you see, by that much. H says what you can see at all, maybe only a shadow.<small>update · <button class="rooms-link" data-go="shadow" type="button">IV Shadow</button></small></div></li>
+      <li><div class="math">P <span class="op">←</span> (I <span class="op">−</span> K H) P</div>
+        <div class="gloss">Every glimpse shrinks the doubt.<small>update · <button class="rooms-link" data-go="doubt" type="button">III Doubt</button> · <button class="rooms-link" data-go="rhythm" type="button">VI Rhythm</button></small></div></li>
+    </ol>
+    <p class="legend"><b>x̂</b> the guess · <b>P</b> its doubt, the ellipse · <b>F</b> how things move · <b>Q</b> how much the motion can surprise · <b>z</b> a glimpse · <b>H</b> what a glimpse can show · <b>R</b> how noisy glimpses are · <b>K</b> how much to trust one</p>
+    <p>Belief as a cloud of grains, and where the Kalman filter comes from: <a href="https://nmme.github.io/grains-of-belief/">Grains of Belief</a>. Both are part of <a href="https://nmme.github.io/">Seeing Through Noise</a>.</p>
+  </div>
+</section>
+
+<nav class="nav" id="nav" hidden>
+  <div class="dots" id="dots" aria-label="Rooms"></div>
+  <div class="actions">
+    <button class="btn" id="truth" type="button" aria-pressed="false">Show the truth <span aria-hidden="true">(T)</span></button>
+    <button class="btn" id="prev" type="button">Back</button>
+    <button class="btn primary" id="next" type="button">Next room</button>
+  </div>
+</nav>
+
+<div id="veil"></div>
+
+<script>
+// ================= tiny linear algebra + Kalman filter =================
+const mm = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
+const tr = A => A[0].map((_, j) => A.map(r => r[j]));
+const add = (A, B) => A.map((r, i) => r.map((v, j) => v + B[i][j]));
+const mv = (A, x) => A.map(r => r.reduce((s, v, k) => s + v * x[k], 0));
+const eye = n => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => +(i === j)));
+const diag = a => a.map((v, i) => a.map((_, j) => (i === j ? v : 0)));
+const inv = S => S.length === 1 ? [[1 / S[0][0]]]
+  : (d => [[S[1][1] / d, -S[0][1] / d], [-S[1][0] / d, S[0][0] / d]])(S[0][0] * S[1][1] - S[0][1] * S[1][0]);
+const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+
+// The five lines from the epilogue, literally.
+class KF {
+  constructor(o) { Object.assign(this, o); this.K = null; }
+  predict() {
+    this.x = mv(this.F, this.x);                                   // x̂ ← F x̂
+    this.P = add(mm(mm(this.F, this.P), tr(this.F)), this.Q);      // P ← F P Fᵀ + Q
+  }
+  update(z) {
+    const PHt = mm(this.P, tr(this.H));
+    const K = mm(PHt, inv(add(mm(this.H, PHt), this.R)));          // K ← P Hᵀ (H P Hᵀ + R)⁻¹
+    const hx = mv(this.H, this.x);
+    this.x = this.x.map((v, i) => v + K[i].reduce((s, k, j) => s + k * (z[j] - hx[j]), 0));  // x̂ ← x̂ + K (z − H x̂)
+    const KHP = mm(K, mm(this.H, this.P));
+    this.P = this.P.map((r, i) => r.map((v, j) => v - KHP[i][j]));  // P ← (I − K H) P
+    const n = this.P.length;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) this.P[i][j] = this.P[j][i] = (this.P[i][j] + this.P[j][i]) / 2;
+    this.K = K;
+  }
+}
+// 2x2 covariance of what is drawn (Hp picks the drawn position out of the state) → ellipse axes
+function ellipseOf(kf, Hp) {
+  const C = mm(mm(Hp, kf.P), tr(Hp)), a = C[0][0], b = C[0][1], d = C[1][1];
+  const m = (a + d) / 2, r = Math.sqrt(((a - d) / 2) ** 2 + b * b);
+  return { l1: m + r, l2: Math.max(m - r, 1e-12), ang: 0.5 * Math.atan2(2 * b, a - d) };
+}
+
+// ================= canvas + shared drawing =================
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+const WARM = [255, 170, 90], COOL = [110, 170, 255], CHALK = [233, 228, 218];
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const S = () => Math.min(W, H) * 0.34;
+const toScreen = (p, zoom = 1) => [W / 2 + S() * zoom * p[0], H * 0.53 + S() * zoom * p[1]];
+
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  current?.resize?.();
+}
+addEventListener("resize", resize);
+
+const pointer = { x: 0.5, hold: false };
+let showTruth = false;
+
+// ================= motion models of the hidden things =================
+const CV_F = [[1, 0, 1, 0], [0, 1, 0, 1], [0, 0, 1, 0], [0, 0, 0, 1]];   // constant velocity, one frame per step
+const CV_HP = [[1, 0, 0, 0], [0, 1, 0, 0]];
+const cvQ = q => [[q / 4, 0, q / 2, 0], [0, q / 4, 0, q / 2], [q / 2, 0, q, 0], [0, q / 2, 0, q]];  // white acceleration noise
+
+// a wanderer: smooth random acceleration, gently pulled back to the middle
+const wanderer = () => ({ p: [(Math.random() - .5) * .6, (Math.random() - .5) * .6], v: [0.004, 0.001], a: [0, 0] });
+function wander(s) {
+  for (let k = 0; k < 2; k++) {
+    s.a[k] = 0.97 * s.a[k] + 2e-5 * randn();
+    s.v[k] = 0.99 * s.v[k] + s.a[k] - 1.5e-4 * s.p[k];   // tuned to stay on screen at ~0.005 per frame
+    s.p[k] += s.v[k];
+  }
+  return [s.p[0], s.p[1]];
+}
+const noisy = (p, sig) => p.map(v => v + sig * randn());
+
+// ================= tracker rooms (I–IV, VI) =================
+function tracker(cfg) {
+  let st, kf, trail, dust, hist, uMin, n, blink;
+  const restart = () => { [st, kf] = cfg.reset(); trail = []; dust = []; hist = []; uMin = 1e9; blink = 0; };
+  const room = {
+    enter() { n = 0; restart(); },
+    tap() { if (cfg.tapNew) restart(); },
+    get blind() { return !!cfg.blindOnHold && (pointer.hold || blink > 0); },
+    frame() {
+      for (let i = 0; i < (cfg.steps || 1); i++) {
+        n++;
+        let p = cfg.truth(st);
+        if (!p) { [st, kf] = cfg.reset(); trail.push(null); hist.push(null); p = cfg.truth(st); }
+        hist.push(p); if (hist.length > (cfg.histLen || 420)) hist.shift();
+        cfg.tune?.(kf);
+        kf.predict();
+        if (blink > 0) blink--;
+        else if (cfg.autoBlink && Math.random() < cfg.autoBlink) blink = (cfg.blinkMin || 160) + Math.floor(Math.random() * (cfg.blinkMin || 160));
+        if (!room.blind && n % cfg.every === 0) {
+          const z = cfg.measure(st);
+          kf.update(z);
+          dust.push({ z, t: n });
+        }
+        const e = ellipseOf(kf, cfg.Hp);
+        const u = Math.sqrt(e.l1) / cfg.sigma;
+        uMin = Math.min(uMin * 1.0005, u);
+        trail.push({ p: mv(cfg.Hp, kf.x), u, c: Math.min(1, uMin / u) ** 2 });
+        if (trail.length > cfg.trailLen) trail.shift();
+        cfg.after?.(kf, p, mv(cfg.Hp, kf.x));
+      }
+      while (dust.length && n - dust[0].t > cfg.dustLife) dust.shift();
+      draw(e => e);
+    },
+  };
+  function draw() {
+    const z = cfg.zoom || 1;
+    // glimpses
+    for (const d of dust) {
+      const life = 1 - (n - d.t) / cfg.dustLife;
+      if (cfg.shadow) {
+        const x = toScreen([d.z[0], 0], z)[0];
+        ctx.strokeStyle = rgba(CHALK, 0.075 * life); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+      } else {
+        const q = toScreen(d.z, z);
+        ctx.fillStyle = rgba(CHALK, 0.6 * life);
+        ctx.fillRect(q[0] - 1, q[1] - 1, 2, 2);
+      }
+    }
+    // the hidden truth
+    if (showTruth) {
+      ctx.strokeStyle = rgba([255, 255, 255], 0.55); ctx.lineWidth = 1; ctx.beginPath();
+      let pen = false;
+      for (const p of hist) { if (!p) { pen = false; continue; } const q = toScreen(p, z); pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true; }
+      ctx.stroke();
+      const last = hist[hist.length - 1];
+      if (last) { const q = toScreen(last, z); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(q[0], q[1], 2.5, 0, 7); ctx.fill(); }
+    }
+    if (cfg.noGuess) return;
+    // the guess: thin and warm when sure, wide, faint and blue when doubting
+    ctx.lineCap = "round";
+    for (let i = 1; i < trail.length; i++) {
+      const a = trail[i - 1], b = trail[i];
+      if (!a || !b) continue;
+      const pa = toScreen(a.p, z), pb = toScreen(b.p, z);
+      ctx.strokeStyle = rgba(mix(COOL, WARM, b.c), (i / trail.length) / (1 + 2.2 * b.u));
+      ctx.lineWidth = Math.min(7, 1.1 + 2.6 * b.u);
+      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+    }
+    const tip = trail[trail.length - 1];
+    if (!tip) return;
+    const col = mix(COOL, WARM, tip.c), q = toScreen(tip.p, z);
+    if (cfg.ellipse) {
+      const e = ellipseOf(kf, cfg.Hp), s = S() * z;
+      ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(e.ang);
+      const r1 = 2 * s * Math.sqrt(e.l1), r2 = 2 * s * Math.sqrt(e.l2);   // 2σ
+      ctx.fillStyle = rgba(col, 0.09); ctx.strokeStyle = rgba(col, 0.6); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(0, 0, r1, r2, 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = rgba(col, 0.28);
+      ctx.beginPath(); ctx.ellipse(0, 0, r1 / 2, r2 / 2, 0, 0, 7); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = rgba(col, 1); ctx.beginPath(); ctx.arc(q[0], q[1], 3.2, 0, 7); ctx.fill();
+  }
+  return room;
+}
+
+// I · Drift: a straight line, glimpsed now and then
+function driftReset() {
+  const th = Math.random() * 2 * Math.PI, dir = [Math.cos(th), Math.sin(th)], off = (Math.random() - .5) * 1.2;
+  const p = [-dir[0] * 2.6 - dir[1] * off, -dir[1] * 2.6 + dir[0] * off];  // start off-screen so the guess settles before it is seen
+  const st = { p, v: [dir[0] * 0.0065, dir[1] * 0.0065] };
+  const z0 = noisy(p, 0.12);
+  return [st, new KF({ F: CV_F, Q: cvQ(1e-10), H: CV_HP, R: diag([0.0144, 0.0144]),
+                       x: [z0[0], z0[1], 0, 0], P: diag([0.02, 0.02, 1e-4, 1e-4]) })];
+}
+function driftTruth(s) {
+  s.p[0] += s.v[0]; s.p[1] += s.v[1];
+  return Math.hypot(s.p[0], s.p[1]) > 2.7 ? null : [s.p[0], s.p[1]];
+}
+const drift = cfg => tracker(Object.assign({
+  reset: driftReset, truth: driftTruth, measure: s => noisy(s.p, 0.12),
+  Hp: CV_HP, sigma: 0.12, every: 3, dustLife: 300, trailLen: 900,
+}, cfg));
+
+// II & III: a wanderer
+function wandererReset() {
+  const st = wanderer(), z0 = noisy(st.p, 0.12);
+  return [st, new KF({ F: CV_F, Q: cvQ(1e-8), H: CV_HP, R: diag([0.0144, 0.0144]),
+                       x: [z0[0], z0[1], 0, 0], P: diag([0.02, 0.02, 1e-4, 1e-4]) })];
+}
+const qOfPointer = () => 10 ** (-10 + 7 * pointer.x);   // sweet spot lands near the middle
+let trustErr = 0;
+const trustRoom = tracker({
+  reset: wandererReset, truth: wander, measure: s => noisy(s.p, 0.12),
+  Hp: CV_HP, sigma: 0.12, every: 2, dustLife: 240, trailLen: 700,
+  tune: kf => { kf.Q = cvQ(qOfPointer()); },
+  after: (kf, truth, est) => {
+    trustErr += ((est[0] - truth[0]) ** 2 + (est[1] - truth[1]) ** 2 - trustErr) * 0.01;
+  },
+});
+const doubtRoom = tracker({
+  reset: () => { const r = wandererReset(); r[1].Q = cvQ(3e-7); return r; }, truth: wander, measure: s => noisy(s.p, 0.12),
+  Hp: CV_HP, sigma: 0.12, every: 2, dustLife: 240, trailLen: 700,
+  ellipse: true, blindOnHold: true, autoBlink: 0.0012, blinkMin: 70,
+});
+
+// IV · Shadow: something circles; only its left-right shadow is seen
+const OMEGA = 0.02;
+const rotation = w => [[Math.cos(w), -Math.sin(w)], [Math.sin(w), Math.cos(w)]];
+const shadowRoom = tracker({
+  reset() {
+    const r = 0.55 + Math.random() * 0.45, ph = Math.random() * 2 * Math.PI;
+    return [{ x: [r * Math.cos(ph), r * Math.sin(ph)] },
+            new KF({ F: rotation(OMEGA), Q: diag([2e-6, 2e-6]), H: [[1, 0]], R: [[0.01]], x: [0, 0], P: diag([0.6, 0.6]) })];
+  },
+  truth(s) { s.x = mv(rotation(OMEGA), s.x).map(v => v + 3e-4 * randn()); return s.x.slice(); },
+  measure: s => [s.x[0] + 0.1 * randn()],
+  Hp: eye(2), sigma: 0.1, every: 2, dustLife: 130, trailLen: 600, histLen: 330,
+  shadow: true, ellipse: true, blindOnHold: true, tapNew: true,
+});
+
+// VI · Rhythm: a harmonograph pen swung by four rhythms
+const RATIOS = [[2, 3], [3, 4], [1, 2], [3, 5], [4, 5], [1, 3], [2, 5]];
+const RH_HP = [[1, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 1, 0]];
+const rhythmRoom = tracker({
+  reset() {
+    const [a, c] = RATIOS[Math.floor(Math.random() * RATIOS.length)];
+    const d = (Math.random() < .5 ? -1 : 1) * (0.004 + Math.random() * 0.006);
+    const F = diag(new Array(8).fill(0));
+    [a, c + d, c, a + d].forEach((r, i) => { const R = rotation(r * 0.03), j = 2 * i;
+      F[j][j] = R[0][0]; F[j][j + 1] = R[0][1]; F[j + 1][j] = R[1][0]; F[j + 1][j + 1] = R[1][1]; });
+    const x = [0, 1, 2, 3].flatMap(() => { const r = .5 + .5 * Math.random(), ph = 6.283 * Math.random(); return [r * Math.cos(ph), r * Math.sin(ph)]; });
+    return [{ F, x }, new KF({ F, Q: diag(new Array(8).fill(5e-5)), H: RH_HP, R: diag([0.04, 0.04]),
+                              x: new Array(8).fill(0), P: diag(new Array(8).fill(0.5)) })];
+  },
+  truth(s) { s.x = mv(s.F, s.x).map(v => v + 3e-4 * randn()); return mv(RH_HP, s.x); },
+  measure: s => noisy(mv(RH_HP, s.x), 0.2),
+  Hp: RH_HP, sigma: 0.2, every: 1, steps: 3, zoom: 0.55, dustLife: 700, trailLen: 1500, histLen: 260,
+  ellipse: true, blindOnHold: true, autoBlink: 0.0006, tapNew: true,
+});
+
+// ================= V · Many: a field of scalar filters, Q rising left to right =================
+const manyRoom = (() => {
+  const COLS = 140, LQ0 = -5, LQ1 = 0, SIG = 0.6, R = SIG * SIG;
+  const Q = Float64Array.from({ length: COLS }, (_, c) => 10 ** (LQ0 + (LQ1 - LQ0) * c / (COLS - 1)));
+  let rows, xh, P, err2, img, off, octx, t, waves;
+  const lut = stops => { const o = new Uint8ClampedArray(768);
+    for (let i = 0; i < 256; i++) { const u = i / 255 * (stops.length - 1), j = Math.min(u | 0, stops.length - 2), f = u - j;
+      for (let ch = 0; ch < 3; ch++) o[i * 3 + ch] = stops[j][ch] + (stops[j + 1][ch] - stops[j][ch]) * f; } return o; };
+  const VAL = lut([[11, 13, 20], [43, 47, 107], [47, 179, 166], [242, 214, 162]]);
+  const ERR = lut([[11, 13, 20], [90, 30, 40], [255, 122, 69], [255, 231, 194]]);
+  const field = (x, y) => waves.reduce((s, v) => s + Math.sin(v.kx * x + v.ky * y - v.w * t + v.ph), 0) / 1.6;
+  function setup() {
+    rows = Math.max(20, Math.round(COLS * H / W));
+    xh = new Float32Array(COLS * rows); P = new Float64Array(COLS).fill(1); err2 = new Float64Array(COLS).fill(0.5);
+    off = document.createElement("canvas"); off.width = COLS; off.height = rows;
+    octx = off.getContext("2d"); img = octx.createImageData(COLS, rows);
+  }
+  return {
+    enter() {
+      t = 0;
+      waves = Array.from({ length: 3 }, () => { const th = Math.random() * 6.283, k = 0.05 + Math.random() * 0.08;
+        return { kx: k * Math.cos(th), ky: k * Math.sin(th), w: 0.025 + Math.random() * 0.04, ph: Math.random() * 6.3 }; });
+      setup();
+    },
+    resize: setup,
+    frame() {
+      t++;
+      const d = img.data, errView = pointer.hold;
+      for (let c = 0; c < COLS; c++) {
+        P[c] += Q[c]; const K = P[c] / (P[c] + R); P[c] *= 1 - K;
+        let se = 0;
+        for (let r = 0; r < rows; r++) {
+          const i = r * COLS + c, f = field(c, r), z = f + SIG * randn();
+          xh[i] += K * (z - xh[i]);
+          const e = xh[i] - f; se += e * e;
+          let lu = VAL, idx;
+          if (errView) { lu = ERR; idx = Math.min(255, Math.abs(e) * 255 | 0); }
+          else idx = Math.max(0, Math.min(255, ((showTruth ? f : xh[i]) + 1.25) / 2.5 * 255 | 0));
+          d[i * 4] = lu[idx * 3]; d[i * 4 + 1] = lu[idx * 3 + 1]; d[i * 4 + 2] = lu[idx * 3 + 2]; d[i * 4 + 3] = 255;
+        }
+        err2[c] += (se / rows - err2[c]) * 0.02;
+      }
+      octx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(off, 0, 0, W, H);
+      band();
+    },
+  };
+  function band() {
+    const bottom = H - ($("nav").offsetHeight || 60), bh = Math.min(150, H * 0.26), top = bottom - bh;
+    const g = ctx.createLinearGradient(0, top - 40, 0, H);
+    g.addColorStop(0, "rgba(11,13,20,0)"); g.addColorStop(0.3, "rgba(11,13,20,0.82)"); g.addColorStop(1, "rgba(11,13,20,0.94)");
+    ctx.fillStyle = g; ctx.fillRect(0, top - 40, W, H - top + 40);
+    const xOf = c => (c + 0.5) / COLS * W, axisY = bottom - 22, yOf = e => axisY - 6 - Math.min(e, 1) * (axisY - 6 - top - 16);
+    let best = 0; for (let c = 1; c < COLS; c++) if (err2[c] < err2[best]) best = c;
+    ctx.beginPath();
+    for (let c = 0; c < COLS; c++) { const x = xOf(c), y = yOf(Math.sqrt(err2[c])); c ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.strokeStyle = "#e9e4da"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = "rgba(233,228,218,0.35)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, yOf(SIG)); ctx.lineTo(W, yOf(SIG)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = "11px 'IBM Plex Mono', ui-monospace, monospace"; ctx.fillStyle = "#8a8fa3"; ctx.textAlign = "left";
+    ctx.fillText("how wrong each column is, on average", 18, top + 4);
+    ctx.fillText("as wrong as a single glimpse", 18, yOf(SIG) - 6);
+    const bx = xOf(best), by = yOf(Math.sqrt(err2[best])), right = bx > W - 170;
+    ctx.fillStyle = "#2fb3a6"; ctx.beginPath(); ctx.arc(bx, by, 4, 0, 7); ctx.fill();
+    ctx.textAlign = right ? "right" : "left";
+    ctx.fillText(`least wrong here · Q ≈ ${Q[best].toExponential(0)}`, bx + (right ? -10 : 10), by - 9);
+    ctx.strokeStyle = "rgba(233,228,218,0.35)"; ctx.beginPath(); ctx.moveTo(0, axisY); ctx.lineTo(W, axisY); ctx.stroke();
+    ctx.fillStyle = "#8a8fa3";
+    ctx.textAlign = "left"; ctx.fillText("← calm, late", 18, axisY + 15);
+    ctx.textAlign = "right"; ctx.fillText("quick, restless →", W - 18, axisY + 15);
+  }
+})();
+
+// ================= epilogue: a few last glimpses =================
+const epilogueRoom = (() => {
+  let specks = [];
+  return {
+    enter() { specks = []; },
+    frame() {
+      if (Math.random() < 0.5) specks.push({ x: Math.random() * W, y: Math.random() * H, t: 0 });
+      specks = specks.filter(s => ++s.t < 400);
+      for (const s of specks) { ctx.fillStyle = rgba(CHALK, 0.35 * Math.sin(Math.PI * s.t / 400)); ctx.fillRect(s.x, s.y, 1.6, 1.6); }
+    },
+  };
+})();
+
+// ================= the exhibition =================
+const ROOMS = [
+  { id: "", room: drift({ noGuess: true }), intro: true },
+  { id: "drift", num: "Room I", title: "Drift", room: drift({}),
+    lines: ["Something moves through the dark. You only catch glimpses of it, and every glimpse is a little wrong.",
+            "The warm line is a guess. It assumes the thing keeps going the way it was going, and leans a little toward every new glimpse."],
+    hint: "Press <kbd>T</kbd> to see what really happened." },
+  { id: "trust", num: "Room II", title: "Trust", room: trustRoom, gauge: true,
+    lines: ["Now it wanders. How much should the guess believe its own idea of the motion, and how much the glimpses?",
+            "Far left, it barely listens: calm, but always late. Far right, it believes every glimpse: quick, but nervous. Somewhere between, it feels right."],
+    hint: "Move the pointer left and right." },
+  { id: "doubt", num: "Room III", title: "Doubt", room: doubtRoom,
+    lines: ["The ellipse is the guess's doubt: everywhere the thing could plausibly be.",
+            "Close its eyes and it keeps going on belief alone, while the doubt swells. The moment it sees again, the doubt collapses."],
+    hint: "Hold anywhere, or hold <kbd>Space</kbd>, to close its eyes." },
+  { id: "shadow", num: "Room IV", title: "Shadow", room: shadowRoom,
+    lines: ["Now it sees only a shadow: left and right, never up and down.",
+            "But it knows this thing moves in circles. From the shadow and the rhythm alone, it finds the whole circle."],
+    hint: "Tap for a new orbit. Hold to close its eyes." },
+  { id: "many", num: "Room V", title: "Many", room: manyRoom,
+    lines: ["Every point of light is its own small guess, watching the same drifting waves through heavy noise.",
+            "They differ only in how much they trust their glimpses. The curve below shows which of them is least wrong."],
+    hint: "Hold to see their mistakes. <kbd>T</kbd> shows the waves as they are." },
+  { id: "rhythm", num: "Room VI", title: "Rhythm", room: rhythmRoom,
+    lines: ["A pen swings to four rhythms at once. The guess knows the rhythms, never the pen.",
+            "Out of noise it draws the figure, and it keeps drawing, less sure of itself, even with its eyes closed."],
+    hint: "Tap for a new figure. Hold to close its eyes." },
+  { id: "epilogue", room: epilogueRoom, epilogue: true },
+];
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI"];
+
+let idx = -1, current = null, timers = [], switching = false;
+const dots = $("dots");
+ROOMS.forEach((r, i) => {
+  if (!r.title) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", `${r.num}: ${r.title}`); b.title = r.title;
+  b.addEventListener("click", () => go(i));
+  dots.appendChild(b);
+});
+
+function show(i) {
+  idx = i; const r = ROOMS[i]; current = r.room;
+  timers.forEach(clearTimeout); timers = [];
+  $("intro").hidden = !r.intro;
+  $("epilogue").hidden = !r.epilogue;
+  $("caption").hidden = !r.title;
+  $("nav").hidden = !!r.intro;
+  $("truth").hidden = !r.title;
+  $("prev").disabled = i <= 1;
+  $("next").hidden = !!r.epilogue;
+  $("next").textContent = ROOMS[i + 1]?.epilogue ? "Leave the exhibition" : "Next room";
+  dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
+  if (r.title) {
+    $("cnum").textContent = `${r.num} of VI`;
+    $("ctitle").innerHTML = `<em>${r.title}</em>`;
+    $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
+    ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));
+    timers.push(setTimeout(() => $("c1").classList.add("show"), 500));
+    timers.push(setTimeout(() => $("c2").classList.add("show"), 5500));
+    timers.push(setTimeout(() => $("chint").classList.add("show"), 8000));
+  }
+  $("gauge").hidden = !r.gauge;
+  current.enter();
+}
+
+function go(i) {
+  if (i < 0 || i >= ROOMS.length || i === idx || switching) return;
+  switching = true;
+  const veil = $("veil");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  veil.classList.add("on");
+  setTimeout(() => {
+    show(i);
+    if (location.hash.slice(1) !== ROOMS[i].id) history.replaceState(null, "", ROOMS[i].id ? "#" + ROOMS[i].id : location.pathname + location.search);
+    veil.classList.remove("on");
+    switching = false;
+  }, reduce ? 20 : 750);
+}
+
+// ---------- input ----------
+let downAt = 0, holdTimer = 0;
+cv.addEventListener("pointerdown", e => {
+  pointer.x = e.clientX / W; downAt = performance.now();
+  holdTimer = setTimeout(() => { pointer.hold = true; }, 180);
+});
+const release = () => {
+  clearTimeout(holdTimer);
+  if (!pointer.hold && downAt && performance.now() - downAt < 180) current?.tap?.();
+  pointer.hold = false; downAt = 0;
+};
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+addEventListener("pointermove", e => { if (W) pointer.x = Math.min(1, Math.max(0, e.clientX / W)); });
+addEventListener("keydown", e => {
+  if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter")) return;
+  if (e.code === "ArrowRight" || e.code === "PageDown") go(idx === 0 ? 1 : idx + 1);
+  else if (e.code === "ArrowLeft" || e.code === "PageUp") { if (idx > 1) go(idx - 1); }
+  else if (e.code === "Space") { pointer.hold = true; e.preventDefault(); }
+  else if (e.code === "KeyT") toggleTruth();
+  else if (e.code === "ArrowUp") pointer.x = Math.min(1, pointer.x + 0.04);
+  else if (e.code === "ArrowDown") pointer.x = Math.max(0, pointer.x - 0.04);
+});
+addEventListener("keyup", e => { if (e.code === "Space") pointer.hold = false; });
+function toggleTruth() {
+  showTruth = !showTruth;
+  $("truth").setAttribute("aria-pressed", String(showTruth));
+  $("truth").firstChild.textContent = showTruth ? "Hide the truth " : "Show the truth ";
+}
+$("truth").addEventListener("click", toggleTruth);
+$("begin").addEventListener("click", () => go(1));
+$("next").addEventListener("click", () => go(idx + 1));
+$("prev").addEventListener("click", () => go(idx - 1));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(ROOMS.findIndex(r => r.id === b.dataset.go))));
+addEventListener("hashchange", () => { const i = ROOMS.findIndex(r => r.id === location.hash.slice(1)); if (i >= 0) go(i); });
+
+// ---------- loop ----------
+function loop() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H);
+  current?.frame();
+  if (ROOMS[idx]?.gauge) {
+    $("gmark").style.left = (pointer.x * 100).toFixed(1) + "%";
+    if (frameCountUI++ % 8 === 0) {
+      const K = current && trustRoom && trustRoomK();
+      $("gread").textContent = `each glimpse counts ${(K * 100).toFixed(0)}% · the guess is off by ${Math.sqrt(trustErr).toFixed(3)}`;
+    }
+  }
+  requestAnimationFrame(loop);
+}
+let frameCountUI = 0;
+// steady-state position gain for the current pointer, read from a scratch filter
+function trustRoomK() {
+  const q = qOfPointer();
+  if (trustRoomK.q === q) return trustRoomK.k;
+  const kf = new KF({ F: CV_F, Q: cvQ(q), H: CV_HP, R: diag([0.0144, 0.0144]), x: [0, 0, 0, 0], P: diag([0.02, 0.02, 1e-4, 1e-4]) });
+  for (let i = 0; i < 600; i++) { kf.predict(); if (i % 2 === 0) kf.update([0, 0]); }
+  trustRoomK.q = q; trustRoomK.k = kf.K[0][0];
+  return trustRoomK.k;
+}
+
+resize();
+const start = ROOMS.findIndex(r => r.id && r.id === location.hash.slice(1));
+show(start > 0 ? start : 0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

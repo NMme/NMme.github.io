@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grains of Belief</title>
+<meta name="description" content="An exhibition in six rooms for training an intuition for Bayesian probability: guess first, then watch the grains.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one full-bleed canvas per room; caption + guessing card top-left, room navigation along the bottom.
+     Colour carries meaning in every room: chalk = not yet judged, warm = believed / truly glowing, blue = doubted / not glowing.
+     Single dark look by choice; sister piece to "The Patient Guess". */
+  :root {
+    --ink: #0b0d14;
+    --chalk: #e9e4da;
+    --dim: #8a8fa3;
+    --warm: #ffaa5a;
+    --cool: #6eaaff;
+    --line: rgba(233, 228, 218, 0.18);
+    --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    color-scheme: dark;
+  }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--ink); color: var(--chalk); overflow: hidden; font-family: var(--mono); }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+  #veil { position: fixed; inset: 0; z-index: 5; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity .7s ease; }
+  #veil.on { opacity: 1; }
+
+  .caption {
+    position: fixed; z-index: 2; top: 0; left: 0; box-sizing: border-box; width: min(44vw, 560px); max-height: calc(100% - 70px); overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 18px) 18px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    background: rgba(11, 13, 20, .76); backdrop-filter: blur(8px); border-bottom-right-radius: 14px;
+    display: grid; gap: 10px;
+  }
+  .num { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+  .caption h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1; }
+  .caption h2 em, .intro h1 em, .epilogue h2 em { color: var(--warm); }
+  .caption p.line {
+    margin: 0; font-family: var(--display); font-size: clamp(1.05rem, 2.3vw, 1.25rem); line-height: 1.35; text-wrap: pretty;
+    opacity: 0; transform: translateY(4px); transition: opacity 1.4s ease, transform 1.4s ease;
+  }
+  .caption p.line.show { opacity: 1; transform: none; }
+  .caption p.hint { font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+  .caption p.hint kbd { font: inherit; color: var(--chalk); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+  .play { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .play .q { margin: 0; font-family: var(--display); font-size: 1.12rem; line-height: 1.35; color: var(--chalk); }
+  .play .q b { color: var(--warm); font-weight: 400; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); font-variant-numeric: tabular-nums; transition: color .3s, border-color .3s; }
+  .chip.on { color: var(--warm); border-color: var(--warm); }
+  .slider { display: flex; align-items: center; gap: 12px; }
+  .slider input { flex: 1; min-width: 0; accent-color: var(--warm); }
+  .slider output { width: 4.5ch; text-align: right; font-size: 14px; color: var(--warm); font-variant-numeric: tabular-nums; }
+  .play .result { margin: 0; font-family: var(--display); font-size: 1.08rem; line-height: 1.35; color: var(--chalk); min-height: 1.35em; }
+  .play .result .off { color: var(--dim); }
+
+  .nav {
+    position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; pointer-events: none;
+    padding-block: 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+    padding-left: max(18px, env(safe-area-inset-left, 0px));
+    padding-right: max(18px, env(safe-area-inset-right, 0px));
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  }
+  .nav > * { pointer-events: auto; }
+  .dots { display: flex; gap: 10px; align-items: center; }
+  .dots button { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 1px solid var(--dim); background: transparent; cursor: pointer; }
+  .dots button[aria-current="true"] { background: var(--chalk); border-color: var(--chalk); }
+  .dots button:focus-visible, .btn:focus-visible, .rooms-link:focus-visible, .slider input:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 12px; color: var(--chalk); background: rgba(11, 13, 20, .6);
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 13px; cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .btn:hover { border-color: var(--chalk); }
+  .btn[aria-pressed="true"] { background: rgba(233, 228, 218, .12); border-color: var(--chalk); }
+  .btn.primary { border-color: var(--warm); color: var(--warm); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .play .btn { justify-self: start; }
+
+  .intro {
+    position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; text-align: center; gap: 22px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+    pointer-events: none;
+  }
+  .intro .btn { pointer-events: auto; font-size: 13px; padding: 10px 18px; }
+  .intro h1 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 10vw, 6rem); line-height: .92; text-wrap: balance; }
+  .intro p { margin: 0; max-width: 30rem; font-family: var(--display); font-size: clamp(1.1rem, 2.6vw, 1.35rem); line-height: 1.35; color: var(--dim); }
+
+  .epilogue {
+    position: fixed; inset: 0; z-index: 2; overflow-y: auto;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 7vh) 120px;
+    padding-left: max(18px, env(safe-area-inset-left, 0px)); padding-right: max(18px, env(safe-area-inset-right, 0px));
+  }
+  .epilogue .inner { max-width: 44rem; margin: 0 auto; display: grid; gap: 28px; }
+  .epilogue h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; text-wrap: balance; }
+  .epilogue .inner > p { margin: 0; font-family: var(--display); font-size: 1.25rem; line-height: 1.4; color: var(--dim); }
+  .epilogue .inner > p a { color: var(--warm); }
+  .eqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+  .eqs li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 28px; align-items: baseline; padding-top: 18px; border-top: 1px solid var(--line); }
+  .eqs .math { font-family: var(--display); font-style: italic; font-size: clamp(1.2rem, 2.8vw, 1.55rem); overflow-x: auto; }
+  .eqs .math .op { font-style: normal; color: var(--dim); }
+  .eqs .gloss { font-family: var(--display); font-size: 1.15rem; line-height: 1.35; }
+  .eqs .gloss small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .rooms-link { font: inherit; color: var(--warm); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .score { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
+  .score h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.6rem; }
+  .score p { margin: 0; font-family: var(--display); font-size: 1.1rem; line-height: 1.4; }
+  .score svg { width: 100%; height: auto; display: block; }
+  .score .axis { font-size: 11px; color: var(--dim); }
+  @media (max-width: 819px) {
+    .caption { width: auto; right: 0; max-height: 47%; border-bottom-right-radius: 0; gap: 8px; }
+    /* on phones the task replaces the second caption line and the hint, so the card fits above the stage */
+    .caption:has(.play:not([hidden])) :is(#c2, #chint) { display: none; }
+    .caption h2 { font-size: 1.9rem; }
+  }
+  @media (max-width: 640px) {
+    .eqs li { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #veil, .caption p.line { transition-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+
+<section class="intro" id="intro">
+  <h1>Grains of <em>Belief</em></h1>
+  <p>An exhibition in six rooms about changing your mind by the right amount. Guess first. Then watch the grains.</p>
+  <button class="btn primary" id="begin" type="button">Enter</button>
+</section>
+
+<section class="caption" id="caption" hidden aria-live="polite">
+  <div class="num" id="cnum"></div>
+  <h2 id="ctitle"></h2>
+  <p class="line" id="c1"></p>
+  <p class="line" id="c2"></p>
+  <p class="line hint" id="chint"></p>
+  <div class="play" id="play" hidden>
+    <p class="q" id="q"></p>
+    <div class="chips" id="chips"></div>
+    <div class="slider" id="sliderRow">
+      <input type="range" id="guess" min="0" max="100" step="1" value="50" aria-label="Your guess in percent">
+      <output id="gv" for="guess">50%</output>
+    </div>
+    <p class="result" id="result"></p>
+    <button class="btn primary" id="act" type="button">Reveal</button>
+  </div>
+</section>
+
+<section class="epilogue" id="epilogue" hidden>
+  <div class="inner">
+    <div class="num">Epilogue</div>
+    <h2>You have been doing <em>Bayes' rule</em></h2>
+    <p>Six rooms, one idea: keep what you believed, weigh it by how well the clue fits, and see what is left.</p>
+    <div class="score" id="score"></div>
+    <ol class="eqs">
+      <li><div class="math">P(H | E) <span class="op">∝</span> P(H) <span class="op">·</span> P(E | H)</div>
+        <div class="gloss">Belief after the clue is belief before, times how well the clue fits.<small><button class="rooms-link" data-go="before" type="button">I Before</button> · <button class="rooms-link" data-go="clue" type="button">II A clue</button></small></div></li>
+      <li><div class="math">P(glows | ringed) <span class="op">=</span> ringed and glowing <span class="op">/</span> all ringed</div>
+        <div class="gloss">Count the rings that are real, divide by all the rings. Rare things stay rare, even when a good test points at them.<small><button class="rooms-link" data-go="rare" type="button">III Rare things</button></small></div></li>
+      <li><div class="math">P(H) <span class="op">←</span> P(H | E)</div>
+        <div class="gloss">Today's conclusion is tomorrow's starting point.<small><button class="rooms-link" data-go="again" type="button">IV Again</button></small></div></li>
+      <li><div class="math">odds after <span class="op">=</span> odds before <span class="op">×</span> likelihood ratio</div>
+        <div class="gloss">Clues multiply. They don't add.<small><button class="rooms-link" data-go="weight" type="button">V Weight</button></small></div></li>
+      <li><div class="math">many grains <span class="op">→</span> one cloud</div>
+        <div class="gloss">Do it again and again with many grains and you have a particle filter. When the cloud is a smooth round hill, someone found a shortcut for it: the Kalman filter.<small><button class="rooms-link" data-go="many" type="button">VI Many bells</button></small></div></li>
+    </ol>
+    <p>The Kalman filter has its own exhibition: <a href="https://nmme.github.io/the-patient-guess/">The Patient Guess</a>. Both are part of <a href="https://nmme.github.io/">Seeing Through Noise</a>.</p>
+  </div>
+</section>
+
+<nav class="nav" id="nav" hidden>
+  <div class="dots" id="dots" aria-label="Rooms"></div>
+  <div class="actions">
+    <button class="btn" id="truth" type="button" aria-pressed="false" hidden>Show the lantern <span aria-hidden="true">(T)</span></button>
+    <button class="btn" id="prev" type="button">Back</button>
+    <button class="btn primary" id="next" type="button">Next room</button>
+  </div>
+</nav>
+
+<div id="veil"></div>
+
+<script>
+// ================= basics =================
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let W = 0, H = 0, dpr = 1;
+const WARM = [255, 170, 90], COOL = [110, 170, 255], CHALK = [233, 228, 218];
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${Math.max(0, a).toFixed(3)})`;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const randn = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+// The stage is the part of the screen the caption card doesn't cover: right of it on wide screens, below it on narrow ones.
+const WIDE = 820, NAV = 64;
+const STAGE = () => W >= WIDE ? [Math.min(W * 0.44, 560), 0, W, H - NAV] : [0, H * 0.47, W, H - NAV];
+const S = () => { const [x0, y0, x1, y1] = STAGE(); return Math.min(x1 - x0, y1 - y0) * 0.4; };
+const CTR = () => { const [x0, y0, x1, y1] = STAGE(); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
+const toScreen = p => { const c = CTR(), s = S(); return [c[0] + s * p[0], c[1] + s * p[1]]; };
+const toWorld = (x, y) => { const c = CTR(), s = S(); return [(x - c[0]) / s, (y - c[1]) / s]; };
+const RX = () => { const [x0, , x1] = STAGE(); return Math.min(1.8, (x1 - x0) / 2 / S() * 0.88); };
+const RY = () => { const [, y0, , y1] = STAGE(); return Math.min(1.25, (y1 - y0) / 2 / S() * 0.8); };
+const pct = p => (p < 0.1 ? +(p * 100).toFixed(1) : Math.round(p * 100)) + "%";
+
+function resize() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+}
+addEventListener("resize", resize);
+
+const pointer = { hold: false };
+let showTruth = false;
+const scores = [];   // {room, guess, truth} in percent
+
+// ================= grains =================
+// Every grain eases toward its targets: position, colour, opacity, ring.
+const grain = (x, y) => ({ x, y, tx: x, ty: y, c: CHALK.slice(), tc: CHALK.slice(), a: 0, ta: 0, r: 0, tr: 0, s: 2 });
+function ease(gs, k = 0.07) {
+  for (const g of gs) {
+    g.x += (g.tx - g.x) * k; g.y += (g.ty - g.y) * k;
+    g.a += (g.ta - g.a) * k; g.r += (g.tr - g.r) * k;
+    for (let i = 0; i < 3; i++) g.c[i] += (g.tc[i] - g.c[i]) * k;
+  }
+}
+function drawGrains(gs) {
+  for (const g of gs) {
+    if (g.a < 0.01 && g.r < 0.01) continue;
+    const q = toScreen([g.x, g.y]);
+    ctx.fillStyle = rgba(g.c, g.a);
+    ctx.fillRect(q[0] - g.s / 2, q[1] - g.s / 2, g.s, g.s);
+    if (g.r > 0.02) { ctx.strokeStyle = rgba(CHALK, 0.75 * g.r); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, 7); ctx.stroke(); }
+  }
+}
+// grains laid out on a jittered grid filling the stage
+function gridGrains(n, jitter = 0.35) {
+  const rx = RX(), ry = RY(), cols = Math.round(Math.sqrt(n * rx / ry)), rows = Math.ceil(n / cols);
+  const dx = 2 * rx / cols, dy = 2 * ry / rows;
+  return Array.from({ length: n }, (_, i) => {
+    const c = i % cols, r = Math.floor(i / cols);
+    return grain(-rx + (c + 0.5 + jitter * (Math.random() - .5)) * dx, -ry + (r + 0.5 + jitter * (Math.random() - .5)) * dy);
+  });
+}
+// a compact block of grains centred at (cx, cy)
+function blockPositions(n, cx, cy, gap = 0.085) {
+  const cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.4))), rows = Math.ceil(n / cols);
+  return Array.from({ length: n }, (_, i) => [cx + ((i % cols) - (cols - 1) / 2) * gap, cy + (Math.floor(i / cols) - (rows - 1) / 2) * gap]);
+}
+function label(text, p, col = CHALK, size = 22) {
+  const q = toScreen(p);
+  ctx.font = `${size}px "Instrument Serif", Georgia, serif`; ctx.textAlign = "center"; ctx.fillStyle = rgba(col, 0.95);
+  ctx.fillText(text, q[0], q[1]);
+}
+function lanternAt(p, alpha = 1) {
+  const q = toScreen(p), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], 34);
+  g.addColorStop(0, rgba([255, 220, 170], 0.9 * alpha)); g.addColorStop(0.25, rgba(WARM, 0.35 * alpha)); g.addColorStop(1, rgba(WARM, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q[0], q[1], 34, 0, 7); ctx.fill();
+  ctx.fillStyle = rgba([255, 240, 220], alpha); ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.fill();
+}
+function cross(p) {
+  const q = toScreen(p);
+  ctx.strokeStyle = rgba(CHALK, 0.9); ctx.lineWidth = 1.5; ctx.beginPath();
+  ctx.moveTo(q[0] - 7, q[1] - 7); ctx.lineTo(q[0] + 7, q[1] + 7); ctx.moveTo(q[0] + 7, q[1] - 7); ctx.lineTo(q[0] - 7, q[1] + 7); ctx.stroke();
+}
+
+// ================= the guessing card =================
+function ui({ q = "", chips = null, slider = false, act = null, result = "" }) {
+  $("play").hidden = false;
+  $("q").innerHTML = q;
+  $("chips").hidden = !chips; $("chips").innerHTML = (chips || []).map(c => `<span class="chip">${c}</span>`).join("");
+  $("sliderRow").hidden = !slider;
+  $("act").hidden = !act; if (act) $("act").textContent = act;
+  $("result").innerHTML = result;
+}
+const guessValue = () => +$("guess").value;
+$("guess").addEventListener("input", () => { $("gv").textContent = $("guess").value + "%"; });
+function verdict(g, t) {
+  const off = Math.abs(g - t);
+  return off < 5 ? "Very close." : off < 15 ? "Not bad." : g > t ? "Too high, like most people." : "Too low.";
+}
+
+// ================= I · Before: the prior =================
+function riverWorld() {
+  const ph = Math.random() * 6.28, c = (Math.random() - .5) * 0.5, f = 1.1 + Math.random() * 1.1, amp = 0.3 + Math.random() * 0.2;
+  const river = x => c + amp * Math.sin(f * x + ph);
+  const prior = (x, y) => Math.exp(-((y - river(x)) ** 2) / (2 * 0.12 ** 2));
+  const sample = () => { for (;;) { const x = (Math.random() * 2 - 1) * RX(), y = (Math.random() * 2 - 1) * RY(); if (Math.random() < prior(x, y)) return [x, y]; } };
+  return { river, prior, sample };
+}
+function drawRiver(river, alpha = 1) {
+  const rx = RX();
+  ctx.lineCap = "round";
+  for (const [w, a] of [[18, 0.05], [2, 0.4]]) {
+    ctx.strokeStyle = rgba(COOL, a * alpha); ctx.lineWidth = w; ctx.beginPath();
+    for (let i = 0; i <= 120; i++) { const x = -rx + 2 * rx * i / 120, q = toScreen([x, river(x)]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+    ctx.stroke();
+  }
+}
+const beforeRoom = (() => {
+  let world, lantern, guess, phase, round, gs;
+  function newRound() {
+    round++; world = riverWorld(); lantern = world.sample(); guess = null; phase = "guess";
+    gs = Array.from({ length: 1800 }, () => { const p = world.sample(), g = grain(p[0], p[1]); g.tc = WARM.slice(); g.ta = round > 1 ? 0.35 : 0; return g; });
+    ui({ q: round > 1 ? "A new lantern, a new river. You know the pattern now. Where is it?" : "Lanterns are usually kept near the river. <b>Where is this one?</b>",
+         result: "Tap where you think it is." });
+  }
+  return {
+    enter() { round = 0; newRound(); },
+    tap(p) {
+      if (phase !== "guess") return;
+      guess = p; phase = "reveal";
+      gs.forEach(g => { g.ta = 0.45; });
+      const d = dist(p, lantern), near = gs.filter(g => dist([g.tx, g.ty], lantern) < d).length / gs.length;
+      ui({ q: "The bright band is where lanterns usually are. That is the <b>prior</b>: what you believe before any clue.",
+           result: `You were ${d.toFixed(2)} away. ${Math.round(near * 100)}% of lanterns are closer to it than your guess was.`, act: "Another lantern" });
+    },
+    act() { newRound(); },
+    frame() {
+      ease(gs); drawRiver(world.river); drawGrains(gs);
+      if (guess) cross(guess);
+      if (phase === "reveal") lanternAt(lantern);
+    },
+  };
+})();
+
+// ================= II · A clue: prior × likelihood =================
+const SIG_PING = 0.1;
+function rimPoint() {
+  const rx = RX(), ry = RY(), side = Math.floor(Math.random() * 4), u = Math.random() * 2 - 1;
+  return [[u * rx, -ry * 1.05], [u * rx, ry * 1.05], [-rx * 1.02, u * ry], [rx * 1.02, u * ry]][side];
+}
+function drawPing(pg, alpha = 1) {
+  const q = toScreen(pg.post), r = pg.d * S();
+  ctx.strokeStyle = rgba(CHALK, 0.06 * alpha); ctx.lineWidth = 2 * SIG_PING * S();
+  ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.stroke();
+  ctx.strokeStyle = rgba(CHALK, 0.4 * alpha); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 7); ctx.stroke();
+  ctx.fillStyle = rgba(CHALK, alpha); ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, 7); ctx.fill();
+}
+const clueRoom = (() => {
+  let world, lantern, guess, phase, round, gs, pings;
+  function newRound() {
+    round++; world = riverWorld(); lantern = world.sample(); guess = null; phase = "guess";
+    gs = Array.from({ length: 2200 }, () => { const p = world.sample(), g = grain(p[0], p[1]); g.tc = WARM.slice(); g.ta = 0.35; return g; });
+    pings = [];
+    const n = round > 1 && Math.random() < 0.6 ? 2 : 1;
+    for (let i = 0; i < n; i++) { const post = rimPoint(); pings.push({ post, d: dist(post, lantern) + SIG_PING * randn() }); }
+    ui({ q: n > 1 ? "Two bells rang. Each ring shows how far the lantern is from that bell. <b>Where is it?</b>"
+                  : "A bell rang. The ring shows how far the lantern is from the bell, roughly. <b>Where is it?</b>",
+         result: "Tap where you think it is." });
+  }
+  return {
+    enter() { round = 0; newRound(); },
+    tap(p) {
+      if (phase !== "guess") return;
+      guess = p; phase = "reveal";
+      const w = gs.map(g => pings.reduce((s, pg) => s * Math.exp(-((dist([g.tx, g.ty], pg.post) - pg.d) ** 2) / (2 * SIG_PING ** 2)), 1));
+      const mx = Math.max(...w, 1e-300);
+      gs.forEach((g, i) => { const t = w[i] / mx; g.ta = 0.05 + 0.85 * t; g.tc = mix(COOL, WARM, t); });
+      const d = dist(p, lantern);
+      ui({ q: "Each grain kept its brightness only as far as it fits the ring. What is left is the <b>posterior</b>: prior × how well the clue fits.",
+           result: `You were ${d.toFixed(2)} away from the lantern.`, act: "Another lantern" });
+    },
+    act() { newRound(); },
+    frame() {
+      ease(gs); drawRiver(world.river, 0.6);
+      pings.forEach(pg => drawPing(pg));
+      drawGrains(gs);
+      if (guess) cross(guess);
+      if (phase === "reveal") lanternAt(lantern);
+    },
+  };
+})();
+
+// ================= III · Rare things / IV · Again: base rates =================
+function testRoom(twice) {
+  const N = 1000;
+  let gs, phase, revealT, tp, fp, answer, rounds = 0;
+  function newRound() {
+    rounds++;
+    const b = twice ? pick([0.02, 0.05, 0.1]) : pick([0.01, 0.02, 0.05, 0.1]);
+    const sens = pick([0.8, 0.9, 0.95]), fpr = twice ? pick([0.1, 0.15, 0.2]) : pick([0.05, 0.1, 0.2]);
+    gs = gridGrains(N);
+    const idx = shuffle([...gs.keys()]), T = Math.round(N * b);
+    gs.forEach(g => { g.ta = 0.55; g.truth = false; g.ring = 0; });
+    idx.slice(0, T).forEach(i => { gs[i].truth = true; });
+    const ringSome = (set, rate) => shuffle(set.slice()).slice(0, Math.round(set.length * rate)).forEach(g => { g.ring++; });
+    const glow = gs.filter(g => g.truth), dark = gs.filter(g => !g.truth);
+    ringSome(glow, sens); ringSome(dark, fpr);
+    let need = 1;
+    if (twice) {
+      need = 2;
+      ringSome(glow.filter(g => g.ring === 1), sens); ringSome(dark.filter(g => g.ring === 1), fpr);
+      gs.forEach(g => { if (g.ring === 0) g.ta = 0.04; });     // the first test already sent these away
+    }
+    const ringed = gs.filter(g => g.ring >= need);
+    if (!ringed.length) return newRound();
+    ringed.forEach(g => { g.tr = 1; });
+    tp = ringed.filter(g => g.truth); fp = ringed.filter(g => !g.truth);
+    answer = tp.length / ringed.length;
+    phase = "guess";
+    const facts = `<b>${pct(b)}</b> of the grains truly glow. The test rings <b>${pct(sens)}</b> of the glowing ones, and wrongly rings <b>${pct(fpr)}</b> of the others.`;
+    ui({ q: twice ? `${facts} The faint grains failed a first test. The rest were tested again. <b>A grain is ringed both times: how likely does it glow?</b>`
+                  : `${facts} <b>A grain wears a ring: how likely does it truly glow?</b>`,
+         slider: true, act: "Reveal" });
+  }
+  function reveal() {
+    phase = "reveal"; revealT = performance.now();
+    const g = guessValue(), t = answer * 100;
+    scores.push({ room: twice ? "IV" : "III", guess: g, truth: t });
+    ui({ q: "Watch where the ringed grains go.", result: `${tp.length} of ${tp.length + fp.length} ringed grains truly glow: <b>${pct(answer)}</b>. You guessed ${g}%. <span class="off">${verdict(g, t)}</span>`, act: "Another round" });
+    gs.forEach(x => { x.tc = x.truth ? WARM.slice() : COOL.slice(); if (x.truth) x.ta = 0.95; });
+    setTimeout(() => { if (phase !== "reveal") return; gs.forEach(x => { if (!(tp.includes(x) || fp.includes(x))) { x.ta = 0; x.tr = 0; } }); }, 1100);
+    setTimeout(() => {
+      if (phase !== "reveal") return;
+      const y = 0.1;
+      blockPositions(tp.length, -0.7, y).forEach((p, i) => { tp[i].tx = p[0]; tp[i].ty = p[1]; tp[i].tr = 0; tp[i].s = 4.5; });
+      blockPositions(fp.length, 0.7, y).forEach((p, i) => { fp[i].tx = p[0]; fp[i].ty = p[1]; fp[i].tr = 0; fp[i].s = 4.5; fp[i].ta = 0.8; });
+    }, 2200);
+  }
+  return {
+    enter() { newRound(); },
+    act() { phase === "guess" ? reveal() : newRound(); },
+    frame() {
+      ease(gs, 0.06); drawGrains(gs);
+      if (phase === "reveal" && performance.now() - revealT > 3200) {
+        // label sits above its block: half the block height plus a margin
+        const above = n => { const cols = Math.max(1, Math.ceil(Math.sqrt(n * 1.4))); return 0.1 - (Math.ceil(n / cols) - 1) * 0.085 / 2 - 0.14; };
+        label(`${tp.length} truly glow`, [-0.7, above(tp.length)], WARM);
+        label(`${fp.length} don't`, [0.7, above(fp.length)], COOL);
+      }
+    },
+  };
+}
+const rareRoom = testRoom(false), againRoom = testRoom(true);
+
+// ================= V · Weight: odds × likelihood ratio =================
+const weightRoom = (() => {
+  const N = 600;
+  const LRS = [[0.25, "¼"], [0.5, "½"], [2, "2"], [3, "3"], [4, "4"], [10, "10"]];
+  let gs, order, steps, phase, stepAt, shown;
+  const setLevel = p => { const k = Math.round(N * p); order.forEach((g, i) => { g.s = 4; g.tc = i < k ? WARM.slice() : COOL.slice(); g.ta = i < k ? 0.95 : 0.45; }); };
+  function newRound() {
+    gs = gridGrains(N, 0.5);
+    order = gs.map(g => ({ g, k: g.tx + 0.18 * (Math.random() - .5) })).sort((a, b) => a.k - b.k).map(o => o.g);
+    const p0 = pick([0.05, 0.1, 0.2, 0.3, 0.5]), clues = Array.from({ length: pick([2, 3]) }, () => pick(LRS));
+    steps = [p0];
+    clues.forEach(([lr]) => { const p = steps[steps.length - 1], o = p / (1 - p) * lr; steps.push(o / (1 + o)); });
+    phase = "guess"; shown = 0; setLevel(p0);
+    ui({ q: `Something is <b>${pct(p0)}</b> likely: that many grains are warm. Then clues arrive, each multiplying the odds (warm against blue) by its weight. <b>Where does belief end up?</b>`,
+         chips: [`start ${pct(p0)}`, ...clues.map(([, s]) => `× ${s}`)], slider: true, act: "Reveal" });
+  }
+  function odds(p) {
+    const r = p / (1 - p);
+    return r >= 1 ? `${r.toFixed(r < 10 ? 1 : 0)} : 1` : `1 : ${(1 / r).toFixed(1 / r < 10 ? 1 : 0)}`;
+  }
+  return {
+    enter() { newRound(); },
+    act() {
+      if (phase !== "guess") return newRound();
+      phase = "reveal"; stepAt = performance.now(); shown = 0;
+      const g = guessValue(), t = steps[steps.length - 1] * 100;
+      scores.push({ room: "V", guess: g, truth: t });
+      $("act").hidden = true;
+      $("result").innerHTML = "";
+      this.final = `It ends at <b>${pct(steps[steps.length - 1])}</b>. You guessed ${g}%. <span class="off">${verdict(g, t)}</span>`;
+    },
+    frame() {
+      if (phase === "reveal" && shown < steps.length - 1 && performance.now() - stepAt > 1300 * (shown + 1)) {
+        shown++; setLevel(steps[shown]);
+        $("chips").children[shown]?.classList.add("on");
+        if (shown === steps.length - 1) { $("result").innerHTML = this.final; $("act").hidden = false; $("act").textContent = "Another round"; }
+      }
+      ease(gs, 0.05); drawGrains(gs);
+      const p = steps[phase === "reveal" ? shown : 0];
+      label(`${pct(p)}   ·   odds ${odds(p)}`, [0, RY() + 0.22], CHALK, 20);
+    },
+  };
+})();
+
+// ================= VI · Many bells: a particle filter =================
+const manyRoom = (() => {
+  const N = 1400;
+  let ps, w, lantern, rings, n, posts;
+  const wander = s => {
+    for (let k = 0; k < 2; k++) {
+      s.a[k] = 0.97 * s.a[k] + 2e-5 * randn();
+      s.v[k] = 0.99 * s.v[k] + s.a[k] - 1.5e-4 * s.p[k];
+      s.p[k] += s.v[k];
+    }
+  };
+  return {
+    enter() {
+      const rx = RX(), ry = RY();
+      ps = Array.from({ length: N }, () => [(Math.random() * 2 - 1) * rx, (Math.random() * 2 - 1) * ry]);
+      w = new Float64Array(N).fill(1 / N);
+      lantern = { p: [(Math.random() - .5), (Math.random() - .5) * .6], v: [0.004, 0.001], a: [0, 0] };
+      posts = [[-rx, -ry], [rx, -ry], [-rx, ry], [rx, ry]];
+      rings = []; n = 0;
+    },
+    frame() {
+      n++;
+      wander(lantern.p ? lantern : lantern);
+      for (const p of ps) { p[0] += 0.007 * randn(); p[1] += 0.007 * randn(); }   // the lantern may have moved
+      if (!pointer.hold && n % 9 === 0) {
+        const post = pick(posts), d = dist(post, lantern.p) + SIG_PING * randn();
+        rings.push({ post, d, t: n });
+        let sum = 0;
+        for (let i = 0; i < N; i++) { w[i] *= Math.exp(-((dist(ps[i], post) - d) ** 2) / (2 * SIG_PING ** 2)) + 1e-12; sum += w[i]; }
+        let ess = 0;
+        for (let i = 0; i < N; i++) { w[i] /= sum; ess += w[i] * w[i]; }
+        if (1 / ess < N / 2) {   // resample: grains that fit survive and multiply
+          const out = [], step = 1 / N; let u = Math.random() * step, c = w[0], j = 0;
+          for (let i = 0; i < N; i++) { while (u > c && j < N - 1) c += w[++j]; out.push([ps[j][0] + 0.01 * randn(), ps[j][1] + 0.01 * randn()]); u += step; }
+          ps = out; w.fill(1 / N);
+        }
+      }
+      rings = rings.filter(r => n - r.t < 50);
+      rings.forEach(r => drawPing({ post: r.post, d: r.d }, 1 - (n - r.t) / 50));
+      let mx = 0, my = 0;
+      for (let i = 0; i < N; i++) { mx += w[i] * ps[i][0]; my += w[i] * ps[i][1]; }
+      let spread = 0;
+      for (let i = 0; i < N; i++) spread += w[i] * ((ps[i][0] - mx) ** 2 + (ps[i][1] - my) ** 2);
+      const conf = Math.min(1, (0.06 / Math.sqrt(spread)) ** 1.2), col = mix(COOL, WARM, conf), wmax = Math.max(...w);
+      for (let i = 0; i < N; i++) {
+        const q = toScreen(ps[i]);
+        ctx.fillStyle = rgba(col, 0.15 + 0.6 * w[i] / wmax);
+        ctx.fillRect(q[0] - 1, q[1] - 1, 2, 2);
+      }
+      if (showTruth) lanternAt(lantern.p);
+    },
+  };
+})();
+
+// ================= epilogue =================
+const epilogueRoom = (() => {
+  let specks = [];
+  return {
+    enter() {
+      specks = [];
+      const box = $("score");
+      if (!scores.length) { box.innerHTML = `<h3>Your guesses</h3><p>You didn't guess in rooms III to V. Go back and try a few rounds: the point is to feel how far off the first guesses are.</p>`; return; }
+      const errs = scores.map(s => Math.abs(s.guess - s.truth)), half = Math.ceil(errs.length / 2);
+      const avg = a => a.reduce((s, v) => s + v, 0) / a.length;
+      const first = avg(errs.slice(0, half)), last = errs.length > 1 ? avg(errs.slice(half)) : first;
+      const w = 600, h = 120, x = i => 20 + (w - 40) * (errs.length > 1 ? i / (errs.length - 1) : 0.5), y = e => 14 + (h - 34) * Math.min(e, 60) / 60;
+      const dots = errs.map((e, i) => `<circle cx="${x(i)}" cy="${y(e)}" r="5" fill="${e < 5 ? "#ffaa5a" : "#6eaaff"}"><title>${scores[i].room}: guessed ${scores[i].guess}%, was ${scores[i].truth.toFixed(1)}%</title></circle>`).join("");
+      const path = errs.map((e, i) => `${i ? "L" : "M"}${x(i)},${y(e)}`).join(" ");
+      box.innerHTML = `<h3>Your guesses</h3>
+        <p>${scores.length} ${scores.length === 1 ? "guess" : "guesses"}. Early on you were off by <b>${first.toFixed(0)}</b> points on average, later by <b>${last.toFixed(0)}</b>.
+        ${errs.length < 4 ? "Play a few more rounds to see a trend." : last < first ? "Your gut is learning." : "Base rates are stubborn. Most people take many rounds."}</p>
+        <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="How far off each guess was, in order">
+          <line x1="20" x2="${w - 20}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(233,228,218,.25)" />
+          <path d="${path}" fill="none" stroke="rgba(233,228,218,.3)" />
+          ${dots}
+          <text x="20" y="${h - 4}" fill="#8a8fa3" font-size="11" font-family="IBM Plex Mono, monospace">first guess</text>
+          <text x="${w - 20}" y="${h - 4}" fill="#8a8fa3" font-size="11" text-anchor="end" font-family="IBM Plex Mono, monospace">latest</text>
+          <text x="${w - 20}" y="${y(0) - 4}" fill="#8a8fa3" font-size="11" text-anchor="end" font-family="IBM Plex Mono, monospace">spot on</text>
+        </svg>`;
+    },
+    frame() {
+      if (Math.random() < 0.5) specks.push({ x: Math.random() * W, y: Math.random() * H, t: 0 });
+      specks = specks.filter(s => ++s.t < 400);
+      for (const s of specks) { ctx.fillStyle = rgba(CHALK, 0.35 * Math.sin(Math.PI * s.t / 400)); ctx.fillRect(s.x, s.y, 1.6, 1.6); }
+    },
+  };
+})();
+
+// intro: grains drifting into a soft cloud and dissolving again
+const introRoom = (() => {
+  let gs, n;
+  return {
+    enter() { gs = gridGrains(700, 1); gs.forEach(g => { g.ta = 0.25; }); n = 0; },
+    frame() {
+      if (++n % 240 === 1) {
+        const c = [(Math.random() - .5) * 1.6, (Math.random() - .5) * 0.8];
+        gs.forEach(g => { const t = Math.exp(-(dist([g.tx, g.ty], c) ** 2) / 0.2); g.tc = mix(CHALK, WARM, t); g.ta = 0.12 + 0.6 * t; });
+      }
+      ease(gs, 0.02); drawGrains(gs);
+    },
+  };
+})();
+
+// ================= the exhibition =================
+const ROOMS = [
+  { id: "", room: introRoom, intro: true },
+  { id: "before", num: "Room I", title: "Before", room: beforeRoom,
+    lines: ["Somewhere in the dark there is a lantern. Before any clue, where would you look?",
+            "You already know something about lanterns. What you know before the clue is called the prior."],
+    hint: "Tap to place your guess." },
+  { id: "clue", num: "Room II", title: "A clue", room: clueRoom,
+    lines: ["A bell rings and the lantern answers. From the delay you know roughly how far it is, but not in which direction.",
+            "The river alone isn't enough, and neither is the ring. Where they agree, belief gathers."],
+    hint: "Tap to place your guess." },
+  { id: "rare", num: "Room III", title: "Rare things", room: rareRoom,
+    lines: ["A few grains truly glow. A test draws rings around grains: good, but not perfect.",
+            "When a grain wears a ring, how sure should you be? Guess first, then watch where the ringed grains go."],
+    hint: "Drag the slider, then reveal." },
+  { id: "again", num: "Room IV", title: "Again", room: againRoom,
+    lines: ["Test the ringed ones a second time. What you believed after the first test is where the second one starts.",
+            "Yesterday's conclusion is today's prior."],
+    hint: "Drag the slider, then reveal." },
+  { id: "weight", num: "Room V", title: "Weight", room: weightRoom,
+    lines: ["Belief can be counted as odds: warm grains against blue ones. Every clue multiplies the odds by its weight.",
+            "A clue × 3 triples the odds. It doesn't add three points. Near the edges, belief moves slowly."],
+    hint: "Drag the slider, then reveal." },
+  { id: "many", num: "Room VI", title: "Many bells", room: manyRoom, truth: true,
+    lines: ["Now the lantern wanders, and bells ring from every corner. Every grain is one place the lantern could be.",
+            "Grains that fit the bells survive and multiply. The others fade. The cloud follows the lantern on its own."],
+    hint: "Hold anywhere, or hold <kbd>Space</kbd>, to silence the bells. <kbd>T</kbd> shows the lantern." },
+  { id: "epilogue", room: epilogueRoom, epilogue: true },
+];
+
+let idx = -1, current = null, timers = [], switching = false;
+const dots = $("dots");
+ROOMS.forEach((r, i) => {
+  if (!r.title) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", `${r.num}: ${r.title}`); b.title = r.title;
+  b.addEventListener("click", () => go(i));
+  dots.appendChild(b);
+});
+
+function show(i) {
+  idx = i; const r = ROOMS[i]; current = r.room;
+  timers.forEach(clearTimeout); timers = [];
+  $("intro").hidden = !r.intro;
+  $("epilogue").hidden = !r.epilogue;
+  $("caption").hidden = !r.title;
+  $("nav").hidden = !!r.intro;
+  $("truth").hidden = !r.truth;
+  $("prev").disabled = i <= 1;
+  $("next").hidden = !!r.epilogue;
+  $("next").textContent = ROOMS[i + 1]?.epilogue ? "Leave the exhibition" : "Next room";
+  $("play").hidden = true;
+  dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
+  if (r.title) {
+    $("cnum").textContent = `${r.num} of VI`;
+    $("ctitle").innerHTML = `<em>${r.title}</em>`;
+    $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
+    ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));
+    timers.push(setTimeout(() => $("c1").classList.add("show"), 400));
+    timers.push(setTimeout(() => $("c2").classList.add("show"), 3200));
+    timers.push(setTimeout(() => $("chint").classList.add("show"), 4600));
+  }
+  current.enter();
+}
+
+function go(i) {
+  if (i < 0 || i >= ROOMS.length || i === idx || switching) return;
+  switching = true;
+  const veil = $("veil"), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  veil.classList.add("on");
+  setTimeout(() => {
+    show(i);
+    if (location.hash.slice(1) !== ROOMS[i].id) history.replaceState(null, "", ROOMS[i].id ? "#" + ROOMS[i].id : location.pathname + location.search);
+    veil.classList.remove("on");
+    switching = false;
+  }, reduce ? 20 : 750);
+}
+
+// ---------- input ----------
+let downAt = 0, holdTimer = 0, downPos = null;
+cv.addEventListener("pointerdown", e => {
+  downAt = performance.now(); downPos = [e.clientX, e.clientY];
+  holdTimer = setTimeout(() => { pointer.hold = true; }, 180);
+});
+const release = () => {
+  clearTimeout(holdTimer);
+  if (!pointer.hold && downAt && performance.now() - downAt < 400 && downPos) current?.tap?.(toWorld(downPos[0], downPos[1]));
+  pointer.hold = false; downAt = 0; downPos = null;
+};
+cv.addEventListener("pointerup", release);
+cv.addEventListener("pointercancel", release);
+addEventListener("keydown", e => {
+  if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter")) return;
+  if (e.target instanceof HTMLInputElement && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
+  if (e.code === "ArrowRight" || e.code === "PageDown") go(idx === 0 ? 1 : idx + 1);
+  else if (e.code === "ArrowLeft" || e.code === "PageUp") { if (idx > 1) go(idx - 1); }
+  else if (e.code === "Space") { pointer.hold = true; e.preventDefault(); }
+  else if (e.code === "KeyT" && ROOMS[idx]?.truth) toggleTruth();
+});
+addEventListener("keyup", e => { if (e.code === "Space") pointer.hold = false; });
+function toggleTruth() {
+  showTruth = !showTruth;
+  $("truth").setAttribute("aria-pressed", String(showTruth));
+  $("truth").firstChild.textContent = showTruth ? "Hide the lantern " : "Show the lantern ";
+}
+$("truth").addEventListener("click", toggleTruth);
+$("act").addEventListener("click", () => current?.act?.());
+$("begin").addEventListener("click", () => go(1));
+$("next").addEventListener("click", () => go(idx + 1));
+$("prev").addEventListener("click", () => go(idx - 1));
+document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => go(ROOMS.findIndex(r => r.id === b.dataset.go))));
+addEventListener("hashchange", () => { const i = ROOMS.findIndex(r => r.id === location.hash.slice(1)); if (i >= 0) go(i); });
+
+// ---------- loop ----------
+function loop() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H);
+  current?.frame();
+  requestAnimationFrame(loop);
+}
+
+resize();
+const start = ROOMS.findIndex(r => r.id && r.id === location.hash.slice(1));
+show(start > 0 ? start : 0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# Seeing Through Noise
+
+Interactive exhibitions about guessing well under uncertainty.
+
+**Visit:** https://nmme.github.io/
+
+| Exhibition | About | Link |
+|---|---|---|
+| The Patient Guess | the Kalman filter, in six rooms | https://nmme.github.io/the-patient-guess/ |
+| Grains of Belief | Bayesian probability, in six rooms | https://nmme.github.io/grains-of-belief/ |
+
+Each exhibition is one self-contained HTML file in its folder; open it in a browser to run it locally.
+Rooms can be linked directly with a hash, e.g. `grains-of-belief/#rare`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
