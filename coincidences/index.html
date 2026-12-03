@@ -104,6 +104,12 @@
   .eqs .math .op { font-style: normal; color: var(--dim); }
   .eqs .gloss { font-family: var(--display); font-size: 1.15rem; line-height: 1.35; }
   .eqs .gloss small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .intro a.num { pointer-events: auto; text-decoration: none; text-shadow: 0 0 6px var(--ink), 0 0 18px var(--ink); }
+  .intro a.num:hover { color: var(--chalk); }
+  .intro p.recap { font-style: italic; font-size: clamp(1rem, 2.2vw, 1.15rem); }
+  .door { display: grid; gap: 14px; justify-items: start; padding-top: 22px; border-top: 1px solid var(--line); }
+  .door p { margin: 0; font-family: var(--display); font-size: 1.25rem; line-height: 1.4; color: var(--dim); }
+  a.btn { text-decoration: none; }
   .rooms-link { font: inherit; color: var(--warm); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .score { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; }
   .score h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.6rem; }
@@ -129,8 +135,10 @@
 <canvas id="c" aria-hidden="true"></canvas>
 
 <section class="intro" id="intro">
+  <a class="num" href="../">Seeing Through Noise · Wing 2 of 5</a>
   <h1><em>Coincidences</em></h1>
-  <p>An exhibition in six rooms about what chance really looks like. It is lumpier, streakier and stranger than you expect. Guess first. Then watch.</p>
+  <p>Six rooms about what chance really looks like. It is lumpier, streakier and stranger than you expect. Guess first. Then watch.</p>
+  <p class="recap">Glimpses taken often enough hold everything, if each one is exact. Real ones never are.</p>
   <button class="btn primary" id="begin" type="button">Enter</button>
 </section>
 
@@ -171,7 +179,10 @@
       <li><div class="math">P(a false alarm) <span class="op">=</span> 1 <span class="op">−</span> (1 <span class="op">−</span> α)ᵐ</div>
         <div class="gloss">Test enough fair things and one of them will look rigged.<small><button class="rooms-link" data-go="tests" type="button">VI Many tests</button></small></div></li>
     </ol>
-    <p>Two sister exhibitions: <a href="https://nmme.github.io/grains-of-belief/">Grains of Belief</a> on changing your mind by the right amount, and <a href="https://nmme.github.io/the-patient-guess/">The Patient Guess</a> on the Kalman filter. All three are part of <a href="https://nmme.github.io/">Seeing Through Noise</a>.</p>
+    <div class="door">
+      <p>Chance makes patterns that aren't there. So how do you tell when something is?</p>
+      <a class="btn primary" href="../the-faint-signal/">Wing 3: The Faint Signal →</a>
+    </div>
   </div>
 </section>
 
@@ -667,15 +678,16 @@ function show(i) {
   timers.forEach(clearTimeout); timers = [];
   $("intro").hidden = !r.intro;
   $("epilogue").hidden = !r.epilogue;
+  if (r.epilogue) localStorage.setItem("stn.done.coincidences", "1");
   $("caption").hidden = !r.title;
   $("nav").hidden = !!r.intro;
   $("prev").disabled = i <= 1;
   $("next").hidden = !!r.epilogue;
-  $("next").textContent = ROOMS[i + 1]?.epilogue ? "Leave the exhibition" : "Next room";
+  $("next").textContent = ROOMS[i + 1]?.epilogue ? "To the epilogue" : "Next room";
   $("play").hidden = true;
   dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
   if (r.title) {
-    $("cnum").textContent = `${r.num} of VI`;
+    $("cnum").textContent = `${r.num} of ${ROOMS.filter(x => x.title).at(-1).num.split(" ")[1]}`;
     $("ctitle").innerHTML = `<em>${r.title}</em>`;
     $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
     ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));

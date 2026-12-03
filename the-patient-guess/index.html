@@ -102,6 +102,12 @@
   .eqs .math .op { font-style: normal; color: var(--dim); }
   .eqs .gloss { font-family: var(--display); font-size: 1.15rem; line-height: 1.35; }
   .eqs .gloss small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 11px; color: var(--dim); }
+  .intro a.num { pointer-events: auto; text-decoration: none; text-shadow: 0 0 6px var(--ink), 0 0 18px var(--ink); }
+  .intro a.num:hover { color: var(--chalk); }
+  .intro p.recap { font-style: italic; font-size: clamp(1rem, 2.2vw, 1.15rem); }
+  .door { display: grid; gap: 14px; justify-items: start; padding-top: 22px; border-top: 1px solid var(--line); }
+  .door p { margin: 0; font-family: var(--display); font-size: 1.25rem; line-height: 1.4; color: var(--dim); }
+  a.btn { text-decoration: none; }
   .rooms-link { font: inherit; color: var(--warm); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .epilogue .inner > p a { color: var(--warm); }
   .legend { font-size: 11.5px; color: var(--dim); line-height: 1.7; }
@@ -120,8 +126,10 @@
 <canvas id="c" aria-hidden="true"></canvas>
 
 <section class="intro" id="intro">
+  <a class="num" href="../">Seeing Through Noise · Wing 5 of 5</a>
   <h1>The Patient <em>Guess</em></h1>
-  <p>An exhibition in six rooms about seeing through noise. Nothing to study. Just watch what the warm line does.</p>
+  <p>Six rooms about seeing through noise. Nothing to study. Just watch what the warm line does.</p>
+  <p class="recap">A cloud of guesses can follow something that moves. There is a shortcut.</p>
   <button class="btn primary" id="begin" type="button">Enter</button>
 </section>
 
@@ -156,7 +164,10 @@
         <div class="gloss">Every glimpse shrinks the doubt.<small>update · <button class="rooms-link" data-go="doubt" type="button">III Doubt</button> · <button class="rooms-link" data-go="rhythm" type="button">VI Rhythm</button></small></div></li>
     </ol>
     <p class="legend"><b>x̂</b> the guess · <b>P</b> its doubt, the ellipse · <b>F</b> how things move · <b>Q</b> how much the motion can surprise · <b>z</b> a glimpse · <b>H</b> what a glimpse can show · <b>R</b> how noisy glimpses are · <b>K</b> how much to trust one</p>
-    <p>Belief as a cloud of grains, and where the Kalman filter comes from: <a href="https://nmme.github.io/grains-of-belief/">Grains of Belief</a>. Both are part of <a href="https://nmme.github.io/">Seeing Through Noise</a>.</p>
+    <div class="door">
+      <p>That was the last wing. Everything before it is inside those five lines.</p>
+      <a class="btn primary" href="../">Back to Seeing Through Noise</a>
+    </div>
   </div>
 </section>
 
@@ -542,15 +553,16 @@ function show(i) {
   timers.forEach(clearTimeout); timers = [];
   $("intro").hidden = !r.intro;
   $("epilogue").hidden = !r.epilogue;
+  if (r.epilogue) localStorage.setItem("stn.done.the-patient-guess", "1");
   $("caption").hidden = !r.title;
   $("nav").hidden = !!r.intro;
   $("truth").hidden = !r.title;
   $("prev").disabled = i <= 1;
   $("next").hidden = !!r.epilogue;
-  $("next").textContent = ROOMS[i + 1]?.epilogue ? "Leave the exhibition" : "Next room";
+  $("next").textContent = ROOMS[i + 1]?.epilogue ? "To the epilogue" : "Next room";
   dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
   if (r.title) {
-    $("cnum").textContent = `${r.num} of VI`;
+    $("cnum").textContent = `${r.num} of ${ROOMS.filter(x => x.title).at(-1).num.split(" ")[1]}`;
     $("ctitle").innerHTML = `<em>${r.title}</em>`;
     $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
     ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));
