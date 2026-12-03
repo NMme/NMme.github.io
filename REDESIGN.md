@@ -50,24 +50,38 @@ Why Glimpses goes first: the landing page opens with *"You only ever get glimpse
 
 ## 2. Content, wing by wing
 
-Room counts: 6+6+6+6+6 = 30 now, 4+4+5+5+6 = **24** agreed.
+Room counts: 6+6+6+6+6 = 30 now, 5+4+5+5+6 = **25** planned. (The pages still have six rooms each: so far only the structure step is built.)
 
-### Wing 1 · Between the Glimpses (6 → 4 rooms)
+### Wing 1 · Between the Glimpses (6 → 5 rooms) — built
 
-**Problem:** Standing water and The wheel teach the same effect (strobe aliasing) in two different scenes. Impostors, The line and Folding are three views of one rule (the Nyquist rule: you need more than two glimpses per wiggle).
+**What the visitor should leave with (one sentence):** *A sampler can only see frequencies below half its sample rate (the Nyquist frequency). Anything faster doesn't vanish; it shows up disguised as something slower. So remove it before you sample, and then the samples hold the whole signal.*
 
-**The continuous scene:** the dripping tap under a flashing light. The drips come in a steady rhythm, and that rhythm is the wave of rooms II to IV: each flash is a glimpse of it.
+The current wing teaches only the first half of that sentence, and teaches it three times.
 
-| # | Room | Status | The one new idea | Builds on |
+**Critique of the current wing**
+
+- **Takeaway.** Rooms I–II give a delightful effect (water climbs, a wheel turns backwards). Rooms III–V then give the same scene three times (dots on a sine), each a little more abstract. The wing never says the two things a signal-processing person would call the point: the Nyquist frequency is a property of the *sampler* (a ceiling at fs/2, not "glimpses per wiggle" of one wave), and the cure for aliasing is a filter *before* sampling. Real signals are mixtures of frequencies; the wing only ever shows one sine at a time.
+- **Nice to look at?** The intro backdrop (moiré plus a sampled wave) is the most beautiful thing in the wing. The rooms after it are thin line plots on black: correct, but they read as textbook figures, not as an exhibition. Room I is one column of dots in a large empty stage. The Patient Guess, by comparison, draws glowing traces that build a figure as you watch.
+- **Interesting to look at?** Surprise falls off after room II. Rooms III and IV ask you to move a slider on a static chart; the folding zigzag in room V is the most insightful picture in the wing, but it arrives as an ordinary graph.
+- **Depth for the curious?** Every room has the same depth: two caption lines, one guess, then formulas only in the epilogue. Someone who wants more (the numbers in Hz, the formula working live) has nowhere to go; someone who wants less still gets the full text.
+
+**The continuous scene: one instrument that grows.** It starts as taps under a strobe. In room II the drips become a trace in time with warm sample sparks on it. Room III adds a frequency strip under the trace, with a warm vertical line at the Nyquist frequency where the strip folds. Room IV adds a filter curve to that strip. Room V uses the same filter to draw the curve back between the dots. Each room adds one part to the same picture, like The Patient Guess adds one ingredient per room.
+
+| # | Room | Signal-processing concept | The one new idea | Built from |
 |---|---|---|---|---|
-| I | Standing water | **keep** | Glimpses can be fooled: under a flashing light, falling water stands still or climbs. | |
-| II | Impostors | **reframe** | The tap's rhythm drawn as a wave, with the flashes as dots on it. Many faster rhythms pass through the same dots, so the glimpses alone can't choose between them. | I: the same tap, the same flashes |
-| III | The line | **merge** The line + Folding | Guess how many glimpses per wiggle you need (the existing guess). The reveal is the folding sweep: past the line, faster looks slower. | II |
-| IV | Between the dots | **keep** | Above the line, the dots hold the whole curve. Draw it, then see the ripples. | III |
+| I | Standing water | **sampling**, sample rate | You only see moments. How often you look changes what you see: water falls, stands, climbs. | today's room I, with a **row of taps** dripping at different rates instead of one, so one strobe freezes some, lifts others: a first glimpse of "a mixture of frequencies" and a fuller stage |
+| II | Impostors | **aliasing** | A fast drip, sampled too slowly, is indistinguishable from a slow one. The dots fit many waves; the sampler always tells the slowest story. | today's Impostors + the wheel's lesson (wheel itself cut) |
+| III | The Nyquist frequency | **Nyquist frequency** fs/2, **folding** | The sampler has a ceiling at half its rate. Sweep a frequency up past it and the seen frequency folds back down; the frequency strip literally folds like paper at the warm line. | today's The line (its guess: "how many samples per wiggle?") + Folding (its reveal: the sweep) |
+| IV | The filter | **anti-aliasing (low-pass) filter** | A signal is a mix. The part above the line comes back as a false slow tone. Slide a filter's cutoff down to the line before sampling, and the false tone disappears. | **new content**, existing slider interaction |
+| V | Between the dots | **reconstruction** (sinc interpolation) | Below the line, the samples hold everything. Draw your curve, then watch the same low-pass filter from room IV rebuild it: one ripple per dot. One filter, used twice. | today's room VI |
 
-- **Cut: The wheel.** It repeats the water's effect. Its formula survives in the epilogue (`seen = f − k·fs`).
-- **Q2 — decided:** keep Standing water as room I, cut The wheel. Room I has no guess; that's fine for an opening.
-- New epilogue lines: `seen = f − k·fs` · `same dots, many waves` · `fs > 2f, else it folds` · `x(t) = Σ xₙ·sinc(…)`.
+- **Cut: The wheel** (as decided), **merge: The line + Folding.**
+- **Words.** The surface stays plain (moments, rate, wiggles), but each room names its term once, the way Grains names "prior": *sample rate, alias, Nyquist frequency, filter, reconstruction*. The room kicker can carry it ("Room III · the Nyquist frequency").
+- **Visual upgrade, within the palette:** signals drawn as chalk traces with a slow phosphor fade (like an oscilloscope), samples as warm sparks that pop and fade, the Nyquist line always warm. The frequency strip from room III onward is the wing's signature image.
+- **Q7 — decided:** five rooms, the filter room is in.
+- **Q8 — decided: sound is in.** Rooms III and IV play the signal itself: in III a tone that rises and then audibly slides back down past the Nyquist frequency; in IV the false low tone, which vanishes as the filter's cutoff reaches the line. It follows the ♪ toggle (silent when the music is off), and plays briefly, only on a deliberate action (starting the sweep, moving the filter), never as a constant drone.
+- **Q9 — decided: "Look closer" is in, for every wing.** One button (and key, `L`) in the nav, the same in every wing, modelled on The Patient Guess's "Show the truth (T)". It reveals the engineering view on the stage: here the frequencies in Hz, fs and f_N marked on the strip, and the alias formula with live values. The plain surface is unchanged when it's off.
+- New epilogue lines: `samples = x(n / fs)` · `alias = |f − k·fs|` · `f_N = fs / 2` · `low-pass at f_N before sampling` · `x(t) = Σ xₙ · sinc(fs·t − n)`.
 
 ### Wing 2 · Coincidences (6 → 4 rooms)
 
@@ -143,7 +157,8 @@ This is the model wing. Changes stay small.
 - **Intro and door:** the same intro layout and the same epilogue door button in every wing (see Structure).
 - **The same meaning for each colour everywhere:** warm = signal / your guess / belief, cool = noise / the alternative, chalk = a raw glimpse. Places that break this today: Coincidences' coin sides (warm and blue for heads and tails) and The Patient Guess's extra `--teal`. Fix each only where the room is being reworked anyway.
 - **Epilogue scorecards:** keep them where the wing has guesses. Use the same heading in every wing ("Your guesses"); today each wing uses its own (Your guesses / Your glimpses / Your lines).
-- **Audio, fonts, palette, ambient:** no changes.
+- **"Look closer" (`L`):** one optional layer in every wing, built into each wing during its own rework. Per wing: Glimpses (Hz, fs, f_N, alias formula live) · Coincidences (expected vs. observed counts) · Faint Signal (d′, the line's value, β) · Grains (odds and likelihood ratios) · Patient Guess (K and P live).
+- **Audio, fonts, palette, ambient:** no changes, except the optional signal sound in Glimpses rooms III and IV, which follows the ♪ toggle.
 
 Optional, implementation only: since all five files get edited anyway, the shared shell (layout, navigation, intro, epilogue door, counter) could move into one `exhibit.css` and `exhibit.js`. Visitors see no difference, but it stops future drift.
 

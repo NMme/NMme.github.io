@@ -137,6 +137,8 @@
     button.title = playing ? "Music on. Click to turn it off." : "Music off. Click to turn it on.";
   }
   render();
+  // pages can play their own sounds through the same output, and only while the music is on
+  window.stnSound = { get on() { return playing; }, get ac() { return ac; }, get out() { return out; } };
 
   // the first click or key press anywhere else starts the music, unless the visitor turned it off before
   const first = e => {

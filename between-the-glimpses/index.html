@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Between the Glimpses</title>
-<meta name="description" content="An exhibition in six rooms about sampling: why wheels turn backwards on film, and when a handful of glimpses holds the whole curve.">
+<meta name="description" content="Wing 1 of Seeing Through Noise: five rooms on sampling, aliasing, the Nyquist frequency, anti-aliasing filters and reconstruction.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
   /* Layout: one full-bleed canvas per room; caption + control card top-left, room navigation along the bottom.
-     Colour carries meaning in every room: chalk = what really happens, warm = what the glimpses say, blue = an impostor / the story is wrong.
+     Colour carries meaning in every room: chalk = what really happens, warm = what the samples say, blue = an alias / a false story.
+     The rooms build one instrument: a strobe, then a time panel with sample sparks, then a frequency strip, then a filter on it.
      Single dark look by choice; sister piece to the other exhibitions in "Seeing Through Noise". */
   :root {
     --ink: #0b0d14;
@@ -140,7 +141,7 @@
 <section class="intro" id="intro">
   <a class="num" href="../">Seeing Through Noise · Wing 1 of 5</a>
   <h1>Between the <em>Glimpses</em></h1>
-  <p>Six rooms about seeing the world in snapshots: why wheels turn backwards on film, and when a handful of glimpses holds everything.</p>
+  <p>Five rooms about seeing the world in snapshots: how water can climb, where the Nyquist frequency lies, and when a handful of samples holds everything.</p>
   <button class="btn primary" id="begin" type="button">Enter</button>
 </section>
 
@@ -166,19 +167,19 @@
   <div class="inner">
     <div class="num">Epilogue</div>
     <h2>Glimpses are <em>enough</em>, if they come often</h2>
-    <p>Six rooms, one rule with two faces. Too few glimpses and a slower story fits them better than the truth. Enough glimpses and nothing is lost in between.</p>
+    <p>Five rooms, one ceiling. A sampler sees only frequencies below half its sample rate. Anything faster comes back disguised as something slower, so filter it out first. Below the ceiling, the samples hold everything.</p>
     <div class="score" id="score"></div>
     <ol class="eqs">
-      <li><div class="math">seen <span class="op">=</span> f <span class="op">−</span> k · f<sub>s</sub></div>
-        <div class="gloss">A camera can't tell a turn from a turn plus one whole step. It always tells the slowest story.<small><button class="rooms-link" data-go="water" type="button">I Standing water</button> · <button class="rooms-link" data-go="wheel" type="button">II The wheel</button></small></div></li>
-      <li><div class="math">1, 15, 17, 31, 33 … <span class="op">fit the same 16 dots</span></div>
-        <div class="gloss">Glimpses alone can't tell a wave from its impostors.<small><button class="rooms-link" data-go="impostors" type="button">III Impostors</button></small></div></li>
-      <li><div class="math">f<sub>s</sub> <span class="op">&gt;</span> 2 f</div>
-        <div class="gloss">More than two glimpses per wiggle, and every impostor wiggles faster than the wave is allowed to.<small><button class="rooms-link" data-go="nyquist" type="button">IV The line</button></small></div></li>
-      <li><div class="math">seen speed folds at f<sub>s</sub> / 2</div>
-        <div class="gloss">Past the line, faster looks slower, and the axis folds back and forth like paper.<small><button class="rooms-link" data-go="folding" type="button">V Folding</button></small></div></li>
+      <li><div class="math">x<sub>n</sub> <span class="op">=</span> x(n / f<sub>s</sub>)</div>
+        <div class="gloss">A sample is one moment, kept. The sample rate decides which moments, and so what you see.<small><button class="rooms-link" data-go="water" type="button">I Standing water</button></small></div></li>
+      <li><div class="math">f<sub>alias</sub> <span class="op">=</span> | f <span class="op">−</span> k · f<sub>s</sub> |</div>
+        <div class="gloss">A wave and a wave one sample rate faster leave the same samples. The sampler always tells the slowest story.<small><button class="rooms-link" data-go="impostors" type="button">II Impostors</button></small></div></li>
+      <li><div class="math">f<sub>N</sub> <span class="op">=</span> f<sub>s</sub> / 2</div>
+        <div class="gloss">The Nyquist frequency is the ceiling. Past it, the frequency axis folds like paper.<small><button class="rooms-link" data-go="nyquist" type="button">III The Nyquist frequency</button></small></div></li>
+      <li><div class="math">low-pass below f<sub>N</sub>, <span class="op">then</span> sample</div>
+        <div class="gloss">Once sampled, an alias can't be told from the truth. Take out what is too fast before you look.<small><button class="rooms-link" data-go="filter" type="button">IV The filter</button></small></div></li>
       <li><div class="math">x(t) <span class="op">=</span> Σ x<sub>n</sub> · sinc(f<sub>s</sub> t <span class="op">−</span> n)</div>
-        <div class="gloss">Above the line, the dots hold everything: each one spreads a ripple, and the ripples add up to the curve.<small><button class="rooms-link" data-go="between" type="button">VI Between the dots</button></small></div></li>
+        <div class="gloss">Below the ceiling, the same kind of filter rebuilds the curve from its samples: each one rings, and the ripples add up.<small><button class="rooms-link" data-go="between" type="button">V Between the dots</button></small></div></li>
     </ol>
     <p>Behind this page, two fine grids of lines overlap. The slow bands you see are neither of them: your screen is sampling too.</p>
     <div class="door">
@@ -191,6 +192,7 @@
 <nav class="nav" id="nav" hidden>
   <div class="dots" id="dots" aria-label="Rooms"></div>
   <div class="actions">
+    <button class="btn" id="closer" type="button" aria-pressed="false">Look closer <span aria-hidden="true">(L)</span></button>
     <button class="btn" id="prev" type="button">Back</button>
     <button class="btn primary" id="next" type="button">Next room</button>
   </div>
@@ -282,26 +284,120 @@ function ui({ q, choices, slider, act, result } = {}) {
 const slideValue = () => +$("slide").value;
 $("slide").addEventListener("input", () => { $("sv").textContent = fmt(slideValue()); current?.input?.(slideValue()); });
 
-// ================= I · Standing water: a strobe =================
+// ================= the instrument: oscilloscope traces, sample sparks, the frequency strip =================
+// Each time panel is swept by a beam every few seconds; what it drew fades like phosphor, and a sample sparks as the beam passes it.
+// With reduced motion there is no beam: traces are steady and sparks don't pop.
+const SWEEP = 3;
+let beamU = null;   // 0…1 across a time panel, set every frame by the loop
+const ageOf = u => (((beamU - u) % 1) + 1) % 1;
+const pop = u => beamU === null ? 0 : Math.exp(-ageOf(u) / 0.08);
+const pct = x => `${Math.round(x * 100)}%`;
+function scope(fn, { t0 = 0, t1 = 1, x0 = -RX(), x1 = RX(), y0 = 0, amp = 0.5, col = CHALK, alpha = 0.9, w = 1.6, n = 480 } = {}) {
+  const CH = 48, per = n / CH;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (let c = 0; c < CH; c++) {
+    const a = alpha * (beamU === null ? 1 : 0.28 + 0.72 * Math.exp(-ageOf((c + 0.5) / CH) / 0.45));
+    ctx.beginPath();
+    for (let i = c * per; i <= (c + 1) * per; i++) {
+      const u = i / n, q = toScreen([x0 + (x1 - x0) * u, y0 - amp * fn(t0 + (t1 - t0) * u)]);
+      i === c * per ? ctx.moveTo(...q) : ctx.lineTo(...q);
+    }
+    ctx.strokeStyle = rgba(col, a * 0.15); ctx.lineWidth = w * 5; ctx.stroke();
+    ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w; ctx.stroke();
+  }
+}
+function spark(p, col, glow = 0, r = 4) {
+  const q = toScreen(p), R = r * (3.2 + 3 * glow);
+  const g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R);
+  g.addColorStop(0, rgba(col, 0.3 + 0.5 * glow)); g.addColorStop(1, rgba(col, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q[0], q[1], R, 0, 7); ctx.fill();
+  ctx.fillStyle = rgba(col, 1); ctx.beginPath(); ctx.arc(q[0], q[1], r + 1.8 * glow, 0, 7); ctx.fill();
+}
+// small mono text for the "Look closer" layer and the strip's labels
+function note(text, p, col = CHALK, alpha = 0.75, align = "left", size = 12) {
+  const q = toScreen(p);
+  ctx.font = `${size}px "IBM Plex Mono", ui-monospace, monospace`; ctx.textAlign = align; ctx.fillStyle = rgba(col, alpha);
+  ctx.fillText(text, q[0], q[1]);
+}
+// The frequency strip: slow on the left, fast on the right, hinged at every multiple of the Nyquist frequency fN.
+// fold = 0 lies flat; fold = 1 folds it like paper onto its first panel, where every frequency lands on its alias.
+function stripMap({ fmax, fold = 0, y, fN = 6, x0 = -RX(), x1 = RX() }) {
+  const sc = (x1 - x0) / fmax, th = Math.PI * fold, Z = 0.35, segs = Math.ceil(fmax / fN - 1e-9), hinge = [[x0, 0]];
+  const dir = k => k % 2 ? [Math.cos(th), Math.sin(th)] : [1, 0];   // each hinge folds back, the next one forward again
+  for (let k = 0; k < segs; k++) { const [hx, hz] = hinge[k], d = dir(k); hinge.push([hx + fN * sc * d[0], hz + fN * sc * d[1]]); }
+  return f => {
+    const k = Math.max(0, Math.min(segs - 1, Math.floor(f / fN))), s = (f - k * fN) * sc, d = dir(k), [hx, hz] = hinge[k];
+    return [hx + s * d[0], y - Z * (hz + s * d[1]) - 0.055 * k * fold];   // folded layers stack a little apart, like real paper
+  };
+}
+function drawStrip(map, { fmax, fN = 6 }) {
+  const segs = Math.ceil(fmax / fN - 1e-9), hh = 0.05 * S();
+  for (let k = 0; k < segs; k++) {
+    const a = map(k * fN + 1e-6), b = map(Math.min(fmax, (k + 1) * fN) - 1e-6), pa = toScreen(a), pb = toScreen(b);
+    ctx.fillStyle = rgba(CHALK, k % 2 ? 0.035 : 0.065);
+    ctx.beginPath(); ctx.moveTo(...pa); ctx.lineTo(...pb); ctx.lineTo(pb[0], pb[1] + hh); ctx.lineTo(pa[0], pa[1] + hh); ctx.fill();
+    line(a, b, CHALK, 0.4, 1);
+  }
+  for (let k = 1; k * fN < fmax - 1e-9; k++) {
+    const p = map(k * fN), nyq = k === 1;
+    line([p[0], p[1] - 0.07], [p[0], p[1] + 0.09], nyq ? WARM : CHALK, nyq ? 0.95 : 0.3, nyq ? 1.6 : 1);
+  }
+}
+function spike(map, f, h, col, alpha = 0.9) {
+  const p = map(f);
+  line(p, [p[0], p[1] - h], col, alpha, 2);
+  dot([p[0], p[1] - h], col, alpha, 3.5);
+}
+
+// ---------- sound: the signal itself, heard through the exhibition's own output ----------
+// Silent unless the ♪ music is on. A room calls tone() on a deliberate action; it fades out on its own shortly after.
+const HZ = 147;   // one wiggle per second on the stage sounds at 147 Hz, so the Nyquist frequency (6 /s) sounds near 880 Hz
+let toneBus = null, toneVoices = [];
+function tone(freqs, gains) {
+  const s = window.stnSound;
+  if (!s?.on || !s.ac) return;
+  const ac = s.ac, t = ac.currentTime;
+  if (!toneBus) { toneBus = ac.createGain(); toneBus.gain.value = 0; toneBus.connect(s.out); }
+  while (toneVoices.length < freqs.length) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = "sine"; g.gain.value = 0; o.connect(g).connect(toneBus); o.start(); toneVoices.push([o, g]);
+  }
+  toneVoices.forEach(([o, g], i) => {
+    o.frequency.setTargetAtTime(Math.max(1, freqs[i] ?? 1), t, 0.015);
+    g.gain.setTargetAtTime(i < freqs.length ? gains[i] : 0, t, 0.03);
+  });
+  toneBus.gain.cancelScheduledValues(t);
+  toneBus.gain.setTargetAtTime(0.14, t, 0.03);
+  toneBus.gain.setTargetAtTime(0, t + 0.6, 0.18);
+}
+function hush() { const s = window.stnSound; if (toneBus && s?.ac) { toneBus.gain.cancelScheduledValues(s.ac.currentTime); toneBus.gain.setTargetAtTime(0, s.ac.currentTime, 0.05); } }
+
+let closer = false;   // the "Look closer" layer: numbers and formulas on the stage
+
+// ================= I · Standing water: sampling =================
 const waterRoom = (() => {
-  const FD = 6, FALL = 0.95;   // drops per second, seconds to fall
-  let n, fs, lastFlash, heldT, lights, foundStill;
-  const yTop = () => -RY() + 0.12, yBot = () => RY() - 0.05;
+  const TAPS = [3, 4.5, 6, 8, 10], MID = 2, FALL = 0.95;   // drops per second per tap; seconds a drop takes to fall
+  let n, fs, lastFlash, heldT, lights, foundStill, offs;
+  const yTop = () => -RY() + 0.16, yBot = () => RY() - 0.05;
+  const xOf = i => (i - MID) * Math.min(0.42, RX() * 0.42);
+  const seenRate = fd => wrap(fd / fs) * fs;   // drops per second the flashes seem to show; negative: they climb
+  // exactly half a drip per flash: the column flickers between two still pictures, so it counts as standing
+  const kind = fd => (Math.abs(seenRate(fd)) < 0.06 && Math.round(fd / fs) >= 1) || Math.abs(Math.abs(wrap(fd / fs)) - 0.5) < 0.01 ? "still" : seenRate(fd) < 0 ? "climb" : "fall";
   function status() {
-    const ratio = FD / fs, d = wrap(ratio), drift = d * fs, k = Math.round(ratio);
-    const still = Math.abs(drift) < 0.06 && k >= 1;
-    if (still && !foundStill) { foundStill = true; scores.push({ room: "water", still: true }); }
-    const what = lights ? "With the lights on you see the truth: the drops simply fall."
-      : still ? `<b>The drops hang still.</b> ${k === 1 ? "Every flash catches a new drop exactly where the last one was." : `The light flashes once for every ${k} drops, and each flash finds the same picture.`}`
-      : drift < 0 ? `<i>The drops climb back into the tap.</i> Each flash comes a little before the next drop reaches the last one's place.`
-      : `The drops seem to fall ${drift < 2 ? "slowly" : ""}. In truth they fall ${FD} times a second, fast.`;
-    ui({ result: `The tap drips ${FD} times a second. The light flashes ${fs.toFixed(2)} times a second.<br>${what}` });
+    const kinds = TAPS.map(kind), count = k => kinds.filter(x => x === k).length, mid = kinds[MID];
+    if (mid === "still" && !foundStill) { foundStill = true; scores.push({ room: "water" }); }
+    const what = lights ? "With the lights on you see the truth: every tap simply drips."
+      : mid === "still" ? (Math.round(6 / fs) >= 1 && Math.abs(seenRate(6)) < 0.06 ? "<b>The middle tap's drops hang still.</b> Every flash finds a new drop exactly where the last one was." : "<b>The middle tap's drops hang still</b>, at twice as many places: the light flashes twice for every drop.")
+      : mid === "climb" ? "<i>The middle tap's drops climb back into the tap.</i> Each flash comes just before the next drop reaches the last one's place."
+      : "The middle tap's drops seem to fall. In truth it drips 6 times a second, fast.";
+    ui({ result: `The light flashes <b>${fs.toFixed(2)}</b> times a second.${lights ? "" : ` One flash rate, five fates: ${count("still")} standing, ${count("climb")} climbing, ${count("fall")} falling.`}<br>${what}` });
   }
   return {
     enter() {
       n = 0; lastFlash = 0; heldT = 0; lights = false; foundStill = false; fs = 5.4;
-      ui({ q: "Drag the slider to change how often the light flashes. <b>Can you make the water stand still?</b> Can you make it climb?",
-           choices: null, slider: { min: 2, max: 9, step: 0.01, value: fs, label: "Flashes per second", fmt: v => v.toFixed(2) + " /s" }, act: "Turn the lights on" });
+      offs = TAPS.map(fd => rnd(0, 1 / fd));
+      ui({ q: "Drag the slider to change how often the light flashes. <b>Can you make the middle tap stand still?</b> Then make one climb.",
+           choices: null, slider: { min: 2, max: 12, step: 0.01, value: fs, label: "Flashes per second", fmt: v => v.toFixed(2) + " /s" }, act: "Turn the lights on" });
       status();
     },
     input(v) { fs = v; status(); },
@@ -312,224 +408,203 @@ const waterRoom = (() => {
       heldT = lights ? t : lastFlash;
       // gentle fade between flashes (no full-screen flashing)
       const glow = lights || reduceMotion ? 1 : 0.5 + 0.5 * Math.exp(-(t - lastFlash) / 0.12);
-      line([-0.12, yTop() - 0.04], [0.12, yTop() - 0.04], CHALK, 0.6, 3);
-      line([0, yTop() - 0.04], [0, yTop()], CHALK, 0.6, 3);
-      line([-0.6, yBot() + 0.03], [0.6, yBot() + 0.03], CHALK, 0.25, 1);
-      for (let k = Math.floor(heldT * FD); k >= 0 && heldT - k / FD < FALL + 0.25; k--) {
-        const tau = heldT - k / FD;
-        if (tau < FALL) {
-          const y = yTop() + (yBot() - yTop()) * (tau / FALL) ** 2, q = toScreen([0, y]), r = 0.022 * S();
-          ctx.fillStyle = rgba(lights ? CHALK : WARM, 0.95 * glow);
-          ctx.beginPath(); ctx.ellipse(q[0], q[1], r, r * (1 + (lights ? 1.6 * tau / FALL : 0)), 0, 0, 7); ctx.fill();
-        } else {
-          const s = (tau - FALL) / 0.25, q = toScreen([0, yBot() + 0.03]);
-          ctx.strokeStyle = rgba(lights ? CHALK : WARM, 0.7 * (1 - s) * glow); ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.ellipse(q[0], q[1], (0.03 + 0.25 * s) * S(), (0.01 + 0.05 * s) * S(), 0, 0, 7); ctx.stroke();
+      line([xOf(0) - 0.2, yBot() + 0.03], [xOf(TAPS.length - 1) + 0.2, yBot() + 0.03], CHALK, 0.25, 1);
+      TAPS.forEach((fd, i) => {
+        const x = xOf(i), mid = i === MID;
+        line([x - 0.07, yTop() - 0.04], [x + 0.07, yTop() - 0.04], mid ? WARM : CHALK, mid ? 0.8 : 0.5, 3);
+        line([x, yTop() - 0.04], [x, yTop()], CHALK, 0.5, 3);
+        for (let k = Math.floor((heldT - offs[i]) * fd); k >= 0; k--) {
+          const tau = heldT - offs[i] - k / fd;
+          if (tau >= FALL + 0.25) break;
+          if (tau < FALL) {
+            const y = yTop() + (yBot() - yTop()) * (tau / FALL) ** 2, q = toScreen([x, y]), r = 0.019 * S();
+            ctx.fillStyle = rgba(lights ? CHALK : WARM, 0.95 * glow);
+            ctx.beginPath(); ctx.ellipse(q[0], q[1], r, r * (1 + (lights ? 1.6 * tau / FALL : 0)), 0, 0, 7); ctx.fill();
+          } else {
+            const s = (tau - FALL) / 0.25, q = toScreen([x, yBot() + 0.03]);
+            ctx.strokeStyle = rgba(lights ? CHALK : WARM, 0.7 * (1 - s) * glow); ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.ellipse(q[0], q[1], (0.03 + 0.16 * s) * S(), (0.01 + 0.04 * s) * S(), 0, 0, 7); ctx.stroke();
+          }
         }
-      }
+        if (closer) {
+          note(`${fd} /s`, [x, yTop() - 0.1], mid ? WARM : CHALK, 0.85, "center");
+          const sr = seenRate(fd);
+          note(lights ? "" : kind(fd) === "still" ? "still" : `seen ${sr.toFixed(2)} /s`, [x, yBot() + 0.15], sr < 0 ? COOL : CHALK, 0.7, "center", 11);
+        }
+      });
+      if (closer) note(`fs = ${fs.toFixed(2)} /s · seen = f − k·fs, k nearest f / fs`, [xOf(0) - 0.2, yTop() - 0.22], CHALK, 0.6, "left", 11);
     },
   };
 })();
 
-// ================= II · The wheel: the wagon-wheel effect =================
-const wheelRoom = (() => {
-  const CAM = 12, SPOKES = 6;
-  const CASES = [[1.9, 1], [2.0, 2], [0.8, 0], [2.2, 0], [1.4, 1]];   // turns per second, what the film shows
-  const ANSWERS = ["Forwards", "Backwards", "Standing still"];
-  let v, phase, n, real, film, answer, rounds = 0, right = 0;
-  const R = () => Math.min(RX() / 2.5, RY() * 0.72);
-  const centres = () => [[-RX() / 2, 0.06], [RX() / 2, 0.06]];
-  function seen(v) { const d = wrap(v / CAM * SPOKES); return d / SPOKES * CAM; }   // turns per second on film
-  function describe() {
-    const s = seen(v), dir = Math.abs(s) < 0.02 ? "standing still" : s > 0 ? `turning forwards, ${s.toFixed(2)} turns a second` : `turning <i>backwards</i>, ${(-s).toFixed(2)} turns a second`;
-    return `Real wheel: ${v.toFixed(2)} turns a second. On film: ${dir}.`;
-  }
-  function newRound() {
-    [v, answer] = pick(CASES); phase = "guess"; n = 0; real = 0; film = 0;
-    ui({ q: `This wheel turns <b>${v} times a second</b>. The camera takes 12 pictures a second. On film, which way does it turn?`,
-         choices: ANSWERS, slider: null, act: null, result: "" });
-  }
-  function drawWheel(c, ang, col, alpha, blur) {
-    const r = R(), q = toScreen(c), px = r * S();
-    ctx.strokeStyle = rgba(col, alpha); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], px, 0, 7); ctx.stroke();
-    const copies = blur ? 5 : 1;
-    for (let j = 0; j < copies; j++) {
-      const a = ang - j * blur / copies;
-      ctx.strokeStyle = rgba(col, alpha * (j ? 0.25 : 1)); ctx.lineWidth = 2;
-      for (let s = 0; s < SPOKES; s++) {
-        const th = a + s * TAU / SPOKES;
-        ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] + px * Math.cos(th), q[1] + px * Math.sin(th)); ctx.stroke();
-      }
-    }
-    ctx.fillStyle = rgba(col, alpha); ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, 7); ctx.fill();
-  }
-  return {
-    enter() { newRound(); },
-    choose(i) {
-      if (phase !== "guess") return;
-      const ok = i === answer; rounds++; if (ok) right++;
-      scores.push({ room: "wheel", ok });
-      phase = "run";
-      ui({ q: `${ok ? "<b>Right.</b>" : `It looks <b>${ANSWERS[answer].toLowerCase()}</b>.`} Each picture, a spoke moves ${Math.round(v / CAM * 360)}°. The spokes are ${360 / SPOKES}° apart, ${answer === 2 ? "so every picture finds a spoke exactly where another one was: no motion at all." : `so the film sees ${Math.abs(Math.round(wrap(v / CAM * SPOKES) * 60))}° ${answer === 1 ? "the other way" : "forwards"}.`}`,
-           choices: null, slider: { min: 0, max: 3, step: 0.01, value: v, label: "Turns per second", fmt: x => x.toFixed(2) + " /s" },
-           result: describe(), act: "Another wheel" });
-    },
-    input(x) { v = x; ui({ result: describe() }); },
-    act() { newRound(); },
-    frame() {
-      n++;
-      if (phase !== "guess") { real += TAU * v / 60; if (n % (60 / CAM) === 0) film = real; }
-      const [a, b] = centres();
-      drawWheel(a, film, WARM, 0.95, 0);
-      drawWheel(b, real, CHALK, 0.9, phase !== "guess" ? TAU * v / 60 : 0);
-      label("on film · 12 pictures a second", [a[0], a[1] + R() + 0.16], WARM, 16);
-      label("the real wheel", [b[0], b[1] + R() + 0.16], CHALK, 16, 0.7);
-    },
-  };
-})();
-
-// ================= III · Impostors: waves through the same dots =================
+// ================= II · Impostors: aliasing =================
 const impostorRoom = (() => {
-  const N = 16;
+  const N = 12;   // from here on the light flashes 12 times a second; the stage shows one second
   let fTrue, phTrue, m, found, moves, showReal;
   const ys = () => Array.from({ length: N }, (_, k) => Math.sin(TAU * fTrue * k / N + phTrue));
-  // phase of the m-wiggle wave that fits the dots, if any (m ≡ ±fTrue mod N)
+  // phase of the m-wiggle wave that fits the sparks, if any (m ≡ ±fTrue mod N)
   const phaseFor = m => (((m - fTrue) % N) + N) % N === 0 ? phTrue : (((m + fTrue) % N) + N) % N === 0 ? Math.PI - phTrue : null;
   const span = { t0: -0.5 / N, t1: 1 - 0.5 / N };
-  const xAt = t => -RX() + 2 * RX() * (t - span.t0) / (span.t1 - span.t0);
+  const uOf = t => (t - span.t0) / (span.t1 - span.t0);
+  const xAt = t => -RX() + 2 * RX() * uOf(t);
   const AMP = () => RY() * 0.6;
   function describe() {
-    const ph = phaseFor(m);
-    const list = [...found].sort((a, b) => a - b);
-    const tail = list.length ? ` Impostors found: <b>${list.join(", ")}</b>.` : moves > 14 ? " Hint: there are 16 dots. Try wiggle counts near 16 or 32." : "";
-    return (ph === null ? `A wave with ${m} wiggles misses the dots.` : m === 1 ? "One wiggle: the obvious story." : `<b>${m} wiggles, through every single dot.</b> The dots can't tell it apart from one slow wiggle.`) + tail;
+    const ph = phaseFor(m), list = [...found].sort((a, b) => a - b);
+    const tail = list.length ? ` Aliases found: <b>${list.join(", ")}</b>.` : moves > 14 ? " Hint: the light flashes 12 times a second. Try waves near 12 or 24." : "";
+    return (ph === null ? `A wave with ${m} wiggles a second misses the sparks.`
+      : m === 1 ? "One wiggle a second: the slowest story, and the obvious one."
+      : `<b>${m} wiggles a second, through every single spark.</b> To the sparks it is the same as one slow wiggle.`) + tail;
   }
   return {
     enter() {
-      fTrue = pick([1, 15, 17, 31, 33]); phTrue = rnd(0, TAU); m = 1; found = new Set(); moves = 0; showReal = false;
-      ui({ q: "Sixteen glimpses. One slow wiggle passes through all of them. <b>Find another wave that does.</b>",
-           choices: null, slider: { min: 0, max: 40, step: 1, value: 1, label: "Wiggles across the stage", fmt: x => `${x} wiggle${x === 1 ? "" : "s"}` },
-           act: "Which one made the dots?", result: describe() });
+      fTrue = pick([1, 11, 13, 23, 25]); phTrue = rnd(0, TAU); m = 1; found = new Set(); moves = 0; showReal = false;
+      ui({ q: "Twelve sparks. One slow wiggle passes through all of them. <b>Find a faster wave that does too.</b>",
+           choices: null, slider: { min: 0, max: 30, step: 1, value: 1, label: "Wiggles per second", fmt: x => `${x} /s` },
+           act: "Which one made the sparks?", result: describe() });
     },
-    input(x) { m = x; moves++; if (phaseFor(m) !== null && m !== 1) found.add(m); ui({ result: describe() }); },
+    input(x) {
+      m = x; moves++;
+      if (phaseFor(m) !== null && m !== 1 && !found.has(m)) { found.add(m); scores.push({ room: "impostors", m }); }
+      ui({ result: describe() });
+    },
     act() {
       showReal = !showReal;
-      ui({ act: showReal ? "Hide it" : "Which one made the dots?",
-           result: showReal ? `The dots were made by a wave with <b>${fTrue} wiggle${fTrue === 1 ? "" : "s"}</b>. ${fTrue === 1 ? "This time the obvious story was true, but the dots alone could never have told you." : "Not the obvious one. From the dots alone there was no way to know."}` : describe() });
+      ui({ act: showReal ? "Hide it" : "Which one made the sparks?",
+           result: showReal ? `The sparks were made by a wave with <b>${fTrue} wiggle${fTrue === 1 ? "" : "s"}</b> a second. ${fTrue === 1 ? "This time the slow story was true, but the sparks alone could never have told you." : "Not the slow one. A sampler can't tell them apart, and it always offers the slowest story that fits."}` : describe() });
     },
     frame() {
       const amp = AMP(), y = ys();
-      for (const f of found) { const ph = phaseFor(f); curve(t => Math.sin(TAU * f * t + ph), { ...span, amp, col: COOL, alpha: 0.18, w: 1 }); }
-      if (showReal) curve(t => Math.sin(TAU * fTrue * t + phTrue), { ...span, amp, col: CHALK, alpha: 0.9, w: 2.5 });
+      for (const f of found) { const ph = phaseFor(f); curve(t => Math.sin(TAU * f * t + ph), { ...span, amp, col: COOL, alpha: 0.16, w: 1 }); }
+      if (showReal) scope(t => Math.sin(TAU * fTrue * t + phTrue), { ...span, amp, col: CHALK, alpha: 0.9, w: 2.4, n: 960 });
       const ph = phaseFor(m), fits = ph !== null;
-      curve(t => Math.sin(TAU * m * t + (fits ? ph : phTrue)), { ...span, amp, col: fits ? WARM : CHALK, alpha: fits ? 0.9 : 0.35, w: 1.5 });
-      for (let k = 0; k < N; k++) {
-        const t = k / N, hit = Math.abs(Math.sin(TAU * m * t + (fits ? ph : phTrue)) - y[k]) < 1e-6;
-        dot([xAt(t), -amp * y[k]], hit ? WARM : CHALK, 1, 5);
+      scope(t => Math.sin(TAU * m * t + (fits ? ph : phTrue)), { ...span, amp, col: fits ? WARM : CHALK, alpha: fits ? 0.9 : 0.35, w: 1.6, n: 960 });
+      for (let k = 0; k < N; k++) spark([xAt(k / N), -amp * y[k]], WARM, pop(uOf(k / N)));
+      if (closer) {
+        note("fs = 12 /s · every wave of k·12 ± 1 /s leaves these sparks", [-RX(), amp + 0.25], CHALK, 0.6, "left", 11);
+        note(`this wave: ${m} /s → ${fits ? `${m} = ${Math.round(m / N)}·12 ${m % N === 1 ? "+" : "−"} 1, an alias of 1 /s` : "not of that form"}`, [-RX(), amp + 0.36], fits ? WARM : CHALK, 0.75, "left", 11);
       }
     },
   };
 })();
 
-// ================= IV · The line: Nyquist =================
+// ================= III · The Nyquist frequency: the ceiling and the fold =================
 const nyquistRoom = (() => {
-  const F = 5;
-  let phase, r, ph;
-  function describe() {
-    const fs = r * F, fa = F - fs * Math.round(F / fs);
-    if (Math.abs(r - 2) < 0.04) return `${r.toFixed(2)} glimpses per wiggle: right on the line. The dots can land on the zero crossings and see nothing at all.`;
-    return r > 2 ? `${r.toFixed(2)} glimpses per wiggle. <b>The dots tell the truth:</b> ${F} wiggles.`
-                 : `${r.toFixed(2)} glimpses per wiggle. <i>The dots tell of a slower wave</i> with ${Math.abs(fa).toFixed(1)} wiggles. There are ${F}.`;
-  }
+  const FS = 12, FN = 6, FMAX = 24, SWEEP_S = 9;
+  let phase, f, ph, fold, foldTo, t0;
+  const signed = f => f - FS * Math.round(f / FS), seen = f => Math.abs(signed(f));
+  const TOP = () => ({ y0: -RY() * 0.42, amp: RY() * 0.3 });
+  const describe = () => `The wave wiggles <b>${f.toFixed(1)}</b> times a second. The sparks say <b>${seen(f).toFixed(1)}</b>.${f > FN + 0.05 && Math.abs(f - seen(f)) > 0.05 ? " <i>An alias.</i>" : ""}`;
+  const sound = () => tone([seen(f) * HZ], [1]);
   return {
     enter() {
-      phase = "guess"; r = 3.2; ph = rnd(0, TAU);
-      ui({ q: "How many glimpses per wiggle do you need before the dots stop lying?",
-           choices: null, slider: { min: 1, max: 6, step: 0.5, value: 3, label: "Glimpses per wiggle", fmt: x => x.toFixed(1) + " per wiggle" },
-           act: "Reveal", result: "" });
+      phase = "guess"; f = 3; ph = rnd(0, TAU); fold = 0; foldTo = 0;
+      ui({ q: "The light flashes <b>12 times a second</b>. How fast can a wave wiggle before the sparks start telling a slower story?", choices: null,
+           slider: { min: 1, max: 12, step: 0.5, value: 9, label: "Wiggles per second", fmt: x => x.toFixed(1) + " /s" }, act: "Reveal", result: "" });
     },
-    input(x) { if (phase === "explore") { r = x; ui({ result: describe() }); } },
+    input(x) { if (phase === "explore") { f = x; ui({ result: describe() }); sound(); } },
     act() {
-      if (phase !== "guess") return;
-      const g = slideValue(); phase = "explore";
-      scores.push({ room: "nyquist", guess: g, truth: 2 });
-      ui({ q: `<b>More than two.</b> You guessed ${g}. That's the Nyquist rate: below two glimpses per wiggle, a slower impostor always fits the dots. Above it, every impostor wiggles faster than the wave.`,
-           slider: { min: 0.8, max: 5, step: 0.01, value: r, label: "Glimpses per wiggle", fmt: x => x.toFixed(2) + " per wiggle" },
-           act: null, result: describe() });
+      if (phase === "guess") {
+        const g = slideValue(); scores.push({ room: "nyquist", guess: g });
+        phase = "sweep"; t0 = performance.now(); f = 0;
+        ui({ q: `<b>Six a second: half the flash rate.</b> You guessed ${g}. That ceiling is the <b>Nyquist frequency</b>. Now watch a wave speed up past it, to 24 a second.`, slider: null, act: null });
+      } else if (phase === "explore") {
+        foldTo = foldTo ? 0 : 1; ui({ act: foldTo ? "Unfold the strip" : "Fold the strip" });
+      }
     },
-    frame() {
-      const amp = RY() * 0.55;
-      curve(t => Math.sin(TAU * F * t + ph), { amp, col: CHALK, alpha: 0.35, w: 1.2 });
-      if (phase === "guess") return;
-      const fs = r * F, fa = F - fs * Math.round(F / fs), col = r > 2.04 ? WARM : r < 1.96 ? COOL : CHALK;
-      curve(t => Math.sin(TAU * fa * t + ph), { amp, col, alpha: 0.9, w: 2 });
-      for (let k = 0; k / fs <= 1; k++) { const t = k / fs; dot([-RX() + 2 * RX() * t, -amp * Math.sin(TAU * F * t + ph)], col, 1, 4.5); }
-    },
-  };
-})();
-
-// ================= V · Folding: the seen speed zig-zags =================
-const foldRoom = (() => {
-  const FS = 12, FMAX = 36;
-  const ANSWERS = ["It keeps rising", "It rises, then sticks at the top", "It rises and falls, again and again"];
-  let phase, f, n, ph, trace;
-  const seenF = f => Math.abs(f - FS * Math.round(f / FS));
-  const G = () => ({ x0: -RX(), x1: RX(), y0: RY() * 0.95, y1: 0.18 });   // graph box: bottom y0, top y1
-  const gx = f => G().x0 + (G().x1 - G().x0) * f / FMAX, gy = s => G().y0 + (G().y1 - G().y0) * s / (FS / 2);
-  function describe() { return `The wave wiggles ${f.toFixed(1)} times a second. The dots say <b>${seenF(f).toFixed(1)}</b>.`; }
-  return {
-    enter() {
-      phase = "guess"; f = 1; n = 0; ph = rnd(0, TAU); trace = [];
-      ui({ q: "The camera keeps taking 12 pictures a second. The wave gets faster and faster, up to 36 wiggles a second. <b>What happens to the speed the dots show?</b>",
-           choices: ANSWERS, slider: null, act: null, result: "" });
-    },
-    choose(i) {
-      if (phase !== "guess") return;
-      scores.push({ room: "folding", ok: i === 2 });
-      phase = "sweep"; n = 0; trace = [];
-      ui({ q: `${i === 2 ? "<b>Right.</b>" : "Watch."} The camera sweeps through…`, choices: null });
-    },
-    input(x) { f = x; ui({ result: describe() }); },
     frame() {
       if (phase === "sweep") {
-        n++; f = FMAX * n / 420; trace.push(f);
-        ui({ result: describe() });
-        if (n >= 420) {
-          phase = "explore"; f = FMAX;
-          ui({ q: "It <b>rises and falls, again and again</b>. Past 6, half the camera's pace, every extra wiggle looks like one less. At 12, the wave looks frozen. The axis folds like paper.",
-               slider: { min: 0, max: FMAX, step: 0.1, value: FMAX, label: "Wiggles per second", fmt: x => x.toFixed(1) + " /s" }, result: describe() });
+        f = Math.min(FMAX, FMAX * (performance.now() - t0) / 1000 / SWEEP_S); ui({ result: describe() }); sound();
+        if (f >= FMAX) {
+          phase = "explore"; foldTo = 1;
+          ui({ q: "The sparks' answer <b>rose, fell, and rose again</b>. Past 6, every extra wiggle looks like one less; at 12 the wave seems to stand still. <b>Fold the strip at the Nyquist frequency like paper</b>, and every true frequency lands on what the sparks say.",
+               slider: { min: 0, max: FMAX, step: 0.1, value: FMAX, label: "Wiggles per second", fmt: x => x.toFixed(1) + " /s" }, act: "Unfold the strip", result: describe() });
         }
       }
-      // the wave panel: one second of the wave, 12 glimpses
-      const top = { y0: -RY() * 0.45, amp: RY() * 0.38 };
-      curve(t => Math.sin(TAU * f * t + ph), { ...top, col: CHALK, alpha: 0.3, w: 1, n: 900 });
-      if (phase !== "guess") {
-        const fa = f - FS * Math.round(f / FS);
-        curve(t => Math.sin(TAU * fa * t + ph), { ...top, col: WARM, alpha: 0.9, w: 2 });
+      fold = reduceMotion ? foldTo : fold + (foldTo - fold) * 0.035;
+      const { y0, amp } = TOP();
+      scope(t => Math.sin(TAU * f * t + ph), { y0, amp, col: CHALK, alpha: 0.3, w: 1, n: 1440 });
+      if (phase !== "guess") scope(t => Math.sin(TAU * signed(f) * t + ph), { y0, amp, col: WARM, alpha: 0.9, w: 1.8 });
+      for (let k = 0; k <= FS; k++) { const u = k / FS; spark([-RX() + 2 * RX() * u, y0 - amp * Math.sin(TAU * f * u + ph)], WARM, pop(u)); }
+      // the strip
+      const y = RY() * 0.62, map = stripMap({ fmax: FMAX, fold, y, fN: FN });
+      drawStrip(map, { fmax: FMAX, fN: FN });
+      const hinge = map(FN);
+      label("the Nyquist frequency", [hinge[0], y + 0.24], WARM, 15, 0.9);
+      if (!closer) note("slow", [map(0)[0], y + 0.13], CHALK, 0.5, "left", 11);
+      note("fast", [map(FMAX)[0], y + 0.13], CHALK, 0.5 * (1 - fold), "right", 11);
+      if (phase !== "guess") { spike(map, f, 0.26, CHALK, 0.75); spike(map, seen(f), 0.2, WARM, 0.95); }
+      if (closer) {
+        [0, 6, 12, 18, 24].forEach(v => { const p = map(v); note(`${v}`, [p[0], p[1] + 0.13], v === 6 ? WARM : CHALK, 0.55 * (v === 0 || v === 6 || fold < 0.5 ? 1 : 0), "center", 11); });
+        note(`fs = 12 /s · fN = fs / 2 = 6 /s · seen = |f − k·fs| = |${f.toFixed(1)} − ${Math.round(f / FS)}·12| = ${seen(f).toFixed(1)} /s`, [-RX(), y0 + amp + 0.16], CHALK, 0.65, "left", 11);
       }
-      for (let k = 0; k <= FS; k++) { const t = k / FS; dot([-RX() + 2 * RX() * t, top.y0 - top.amp * Math.sin(TAU * f * t + ph)], WARM, 1, 4.5); }
-      // the graph: true speed → seen speed
-      const g = G();
-      line([g.x0, g.y0], [g.x1, g.y0], CHALK, 0.3);
-      for (let k = 1; k * FS / 2 <= FMAX; k++) line([gx(k * FS / 2), g.y0], [gx(k * FS / 2), g.y1], k % 2 ? COOL : CHALK, 0.18);
-      label("true wiggles per second →", [g.x1, g.y0 + 0.1], CHALK, 14, 0.5, "right");
-      label("seen", [g.x0, g.y1 - 0.03], WARM, 14, 0.8, "left");
-      const pts = phase === "explore" ? Array.from({ length: 361 }, (_, i) => FMAX * i / 360) : trace;
-      if (pts.length > 1) {
-        ctx.strokeStyle = rgba(WARM, 0.75); ctx.lineWidth = 1.5; ctx.beginPath();
-        pts.forEach((x, i) => { const q = toScreen([gx(x), gy(seenF(x))]); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); ctx.stroke();
-      }
-      if (phase !== "guess") dot([gx(f), gy(seenF(f))], WARM, 1, 5);
     },
   };
 })();
 
-// ================= VI · Between the dots: reconstruction =================
+// ================= IV · The filter: anti-aliasing =================
+const filterRoom = (() => {
+  const FS = 12, FN = 6, FMAX = 18, A1 = 1, A2 = 0.75, H = 0.3;
+  let f1, f2, ph1, ph2, fc, cleanHere;
+  const gain = f => 1 / Math.sqrt(1 + (f / fc) ** 12);   // a steep low-pass, like a real one: gentle in its passband, falling fast past the cutoff
+  const alias = f => f - FS * Math.round(f / FS);
+  const TOP = () => ({ y0: -RY() * 0.42, amp: RY() * 0.19 });
+  function describe() {
+    const g1 = gain(f1), g2 = gain(f2), clean = g2 < 0.12 && g1 > 0.85;
+    if (clean && !cleanHere) { cleanHere = true; scores.push({ room: "filter" }); }
+    return `Real tone gets through: <b>${pct(g1)}</b>. False tone: <i>${pct(g2)}</i>.<br>` +
+      (clean ? "<b>Clean.</b> The fast tone was gone before the light flashed, so it couldn't come back in disguise."
+       : g1 <= 0.85 ? "Too far: now the filter eats the real tone too."
+       : fc >= FMAX - 0.05 ? "The filter is wide open. Everything gets through, the fast tone too."
+       : "The false tone is still there.");
+  }
+  function newRound() {
+    do { f1 = pick([1.5, 2, 2.5]); f2 = pick([8.6, 9.4, 10.3]); } while (Math.abs(Math.abs(alias(f2)) - f1) < 0.6);
+    ph1 = rnd(0, TAU); ph2 = rnd(0, TAU); fc = FMAX; cleanHere = false;
+    ui({ q: `A slow tone and a fast one, together. The fast one is above the Nyquist frequency, so the sparks turn it into a <i>false slow tone</i>. <b>Lower the filter's cutoff until only the real tone gets through.</b>`,
+         choices: null, slider: { min: 0.5, max: FMAX, step: 0.1, value: FMAX, label: "Filter cutoff", fmt: x => x.toFixed(1) + " /s" }, act: "Another signal", result: describe() });
+  }
+  return {
+    enter() { newRound(); },
+    input(v) { fc = v; ui({ result: describe() }); tone([f1 * HZ, Math.abs(alias(f2)) * HZ], [A1 * gain(f1), A2 * gain(f2)]); },
+    act() { newRound(); },
+    frame() {
+      const { y0, amp } = TOP(), g1 = gain(f1), g2 = gain(f2);
+      const into = t => A1 * g1 * Math.sin(TAU * f1 * t + ph1) + A2 * g2 * Math.sin(TAU * f2 * t + ph2);
+      const told = t => A1 * g1 * Math.sin(TAU * f1 * t + ph1) + A2 * g2 * Math.sin(TAU * alias(f2) * t + ph2);
+      scope(into, { y0, amp, col: CHALK, alpha: 0.35, w: 1, n: 1440 });
+      scope(told, { y0, amp, col: WARM, alpha: 0.9, w: 1.8 });
+      for (let k = 0; k <= FS; k++) { const u = k / FS; spark([-RX() + 2 * RX() * u, y0 - amp * into(u)], WARM, pop(u)); }
+      // the strip, the filter's shape over it, and what lands where
+      const y = RY() * 0.62, map = stripMap({ fmax: FMAX, y, fN: FN });
+      drawStrip(map, { fmax: FMAX, fN: FN });
+      ctx.strokeStyle = rgba(CHALK, 0.55); ctx.lineWidth = 1.2; ctx.setLineDash([4, 4]); ctx.beginPath();
+      for (let i = 0; i <= 240; i++) { const fq = FMAX * i / 240, p = map(fq), q = toScreen([p[0], p[1] - H * gain(fq)]); i ? ctx.lineTo(...q) : ctx.moveTo(...q); }
+      ctx.stroke(); ctx.setLineDash([]);
+      label("filter", [map(Math.min(fc, FMAX - 1))[0], y - H - 0.07], CHALK, 14, 0.6);
+      spike(map, f1, H * 0.8 * A1 * g1, CHALK, 0.9);
+      spike(map, f2, H * 0.8 * A2 * g2, CHALK, 0.9);
+      const ghost = Math.abs(alias(f2)), hg = H * 0.8 * A2 * g2;
+      if (hg > 0.004) {
+        spike(map, ghost, hg, COOL, 0.95);
+        const a = map(f2), b = map(ghost), qa = toScreen([a[0], a[1] - hg]), qb = toScreen([b[0], b[1] - hg]), qc = toScreen([(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - hg - 0.3]);
+        ctx.strokeStyle = rgba(COOL, 0.45 * Math.min(1, g2 * 3)); ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(...qa); ctx.quadraticCurveTo(...qc, ...qb); ctx.stroke(); ctx.setLineDash([]);
+        label("false tone", [b[0], b[1] - hg - 0.06], COOL, 14, Math.min(0.9, g2 * 3));
+      }
+      label("the Nyquist frequency", [map(FN)[0], y + 0.24], WARM, 15, 0.9);
+      if (closer) {
+        note(`cutoff fc = ${fc.toFixed(1)} /s · gain(f) = 1 / √(1 + (f/fc)¹²) · fN = 6 /s`, [-RX(), y0 + amp * 2 + 0.12], CHALK, 0.65, "left", 11);
+        note(`real ${f1} /s × ${g1.toFixed(2)} · fast ${f2} /s × ${g2.toFixed(2)} → alias |${f2} − 12| = ${ghost.toFixed(1)} /s`, [-RX(), y0 + amp * 2 + 0.23], CHALK, 0.65, "left", 11);
+      }
+    },
+  };
+})();
+
+// ================= V · Between the dots: reconstruction =================
 const N6 = 13;   // odd, so the periodic sinc (Dirichlet kernel) rebuilds anything slower than 6 wiggles exactly
 const dirichlet = t => { const s = Math.sin(Math.PI * t); return Math.abs(s) < 1e-9 ? 1 : Math.sin(N6 * Math.PI * t) / (N6 * s); };
 const betweenRoom = (() => {
-  const B = 240;
-  let parts, scale, user, last, phase, errs = [];
+  const B = 240, STEP_MS = 110;
+  let parts, scale, user, last, phase, shownAt;
   const sig = t => parts.reduce((s, [f, a, p]) => s + a * Math.sin(TAU * f * t + p), 0) / scale;
   const samples = () => Array.from({ length: N6 }, (_, k) => sig(k / N6));
   const AMP = () => RY() * 0.7;
@@ -539,7 +614,7 @@ const betweenRoom = (() => {
     parts = fs.map(f => [f, rnd(0.3, 1), rnd(0, TAU)]); scale = 1;
     scale = Math.max(...Array.from({ length: 400 }, (_, i) => Math.abs(sig(i / 400))));
     user = new Array(B).fill(null); last = null; phase = "draw";
-    ui({ q: "Thirteen glimpses of a smooth curve. <b>Draw the curve through them.</b> Press and drag across the stage.",
+    ui({ q: "Thirteen samples of a smooth curve, with nothing above the Nyquist frequency. <b>Draw the curve through them.</b> Press and drag across the stage.",
          choices: null, slider: null, act: "Show the curve", result: "" });
   }
   return {
@@ -556,25 +631,31 @@ const betweenRoom = (() => {
       if (phase === "shown") return newRound();
       const drawn = user.map((v, i) => [v, i]).filter(([v]) => v !== null);
       if (drawn.length < B * 0.3) { ui({ result: "Draw a bit more of the curve first." }); return; }
-      phase = "shown";
+      phase = "shown"; shownAt = performance.now();
       const err = avg(drawn.map(([v, i]) => Math.abs(v - sig(i / (B - 1))))) / 2 * 100;
-      errs.push(err); scores.push({ room: "between", err });
+      scores.push({ room: "between", err });
       ui({ q: `Your curve was off by <b>${err.toFixed(0)}%</b> of the height on average.`,
-           result: "Each dot spreads a ripple (blue). Added up, the ripples give the one smooth curve that passes through every dot without wiggling faster than the glimpses can follow. Glimpsed often enough, nothing was lost in between.",
-           act: "New glimpses" });
+           result: "Each sample rings with the ripple of a low-pass filter (blue), the same kind as in the last room, cut off at the Nyquist frequency. Added up, the ripples give the one curve through every sample with nothing above the Nyquist frequency. Sampled fast enough, nothing was lost in between.",
+           act: "New samples" });
     },
     frame() {
       const amp = AMP(), xs = t => -RX() + 2 * RX() * t, y = samples();
       line([-RX(), 0], [RX(), 0], CHALK, 0.12);
       if (phase === "shown") {
-        y.forEach((v, k) => curve(t => v * dirichlet(t - k / N6), { t0: 0, t1: 1, amp, col: COOL, alpha: 0.22, w: 1, n: 300 }));
-        curve(sig, { t0: 0, t1: 1, amp, col: WARM, alpha: 0.95, w: 2.2 });
+        const k = reduceMotion ? N6 : Math.floor((performance.now() - shownAt) / STEP_MS);   // ripples arrive one sample at a time
+        y.forEach((v, j) => { if (j <= k) curve(t => v * dirichlet(t - j / N6), { t0: 0, t1: 1, amp, col: COOL, alpha: j === k ? 0.6 : 0.2, w: 1, n: 300 }); });
+        if (k >= N6) scope(sig, { t0: 0, t1: 1, amp, col: WARM, alpha: 0.95, w: 2.2, n: 960 });
+        if (closer && k >= N6) {
+          curve(t => y[4] * dirichlet(t - 4 / N6), { t0: 0, t1: 1, amp, col: COOL, alpha: 0.85, w: 1.6, n: 300 });
+          note("x(t) = Σ xₙ · sinc(fs·t − n) · one ripple highlighted: sample 4", [-RX(), amp + 0.2], CHALK, 0.65, "left", 11);
+        }
       }
       ctx.strokeStyle = rgba(CHALK, 0.85); ctx.lineWidth = 1.6; ctx.beginPath();
       let pen = false;
       user.forEach((v, i) => { if (v === null) { pen = false; return; } const q = toScreen([xs(i / (B - 1)), -amp * v]); pen ? ctx.lineTo(...q) : ctx.moveTo(...q); pen = true; });
       ctx.stroke();
-      y.forEach((v, k) => dot([xs(k / N6), -amp * v], WARM, 1, 5));
+      y.forEach((v, k) => spark([xs(k / N6), -amp * v], WARM, 0));
+      if (closer && phase === "draw") note("13 samples · the curve holds frequencies up to 4 · fN = 6.5 here", [-RX(), amp + 0.2], CHALK, 0.65, "left", 11);
     },
   };
 })();
@@ -618,14 +699,14 @@ const epilogueRoom = (() => {
     enter() {
       n = 0;
       const by = r => scores.filter(s => s.room === r), items = [];
-      if (by("water").length) items.push(["Standing water", "You made the water <b>stand still</b>."]);
-      const wh = by("wheel"); if (wh.length) items.push(["The wheel", `You called the film right <b>${wh.filter(s => s.ok).length} of ${wh.length}</b> times.`]);
-      const ny = by("nyquist"); if (ny.length) items.push(["The line", `You guessed <b>${ny[0].guess}</b> glimpses per wiggle. It takes more than 2.`]);
-      const fo = by("folding"); if (fo.length) items.push(["Folding", fo[0].ok ? "You saw the <b>fold</b> coming." : "The <b>fold</b> surprised you, as it does most people."]);
-      const be = by("between"); if (be.length) items.push(["Between the dots", `Your drawn curves were off by <b>${avg(be.map(s => s.err)).toFixed(0)}%</b> on average. The glimpses alone: 0%.`]);
+      if (by("water").length) items.push(["Standing water", "You made the middle tap <b>stand still</b>."]);
+      const im = by("impostors"); if (im.length) items.push(["Impostors", `You found <b>${im.length}</b> alias${im.length === 1 ? "" : "es"} hiding in the same sparks.`]);
+      const ny = by("nyquist"); if (ny.length) items.push(["The Nyquist frequency", `You guessed <b>${ny[0].guess}</b> a second. The ceiling is 6: half the flash rate.`]);
+      const fi = by("filter"); if (fi.length) items.push(["The filter", `You cleaned <b>${fi.length}</b> signal${fi.length === 1 ? "" : "s"} of their false tone.`]);
+      const be = by("between"); if (be.length) items.push(["Between the dots", `Your drawn curves were off by <b>${avg(be.map(s => s.err)).toFixed(0)}%</b> on average. The samples alone: 0%.`]);
       $("score").innerHTML = items.length
-        ? `<h3>Your glimpses</h3><ul>${items.map(([t, s]) => `<li><span>${t}</span>${s}</li>`).join("")}</ul>`
-        : `<h3>Your glimpses</h3><p>You didn't guess in any room yet. Go back and try a few: the surprises are the point.</p>`;
+        ? `<h3>Your guesses</h3><ul>${items.map(([t, s]) => `<li><span>${t}</span>${s}</li>`).join("")}</ul>`
+        : `<h3>Your guesses</h3><p>You didn't try any room yet. Go back and play a few: the surprises are the point.</p>`;
     },
   };
 })();
@@ -633,29 +714,25 @@ const epilogueRoom = (() => {
 // ================= the exhibition =================
 const ROOMS = [
   { id: "", room: introRoom, intro: true },
-  { id: "water", num: "Room I", title: "Standing water", room: waterRoom,
-    lines: ["A tap drips in the dark. You only see the water when the light flashes.",
-            "Change how often the light flashes. Somewhere the water stops falling. Then it starts to climb."],
+  { id: "water", num: "Room I", title: "Standing water", term: "sampling", room: waterRoom,
+    lines: ["Five taps drip in the dark, each at its own pace. You only see the water when the light flashes.",
+            "Each flash is a sample: one moment, kept. How often the light flashes is the sample rate, and it decides what you see."],
     hint: "Drag the slider. The button turns the lights on." },
-  { id: "wheel", num: "Room II", title: "The wheel", room: wheelRoom,
-    lines: ["A wheel with six identical spokes, and a camera that takes twelve pictures a second.",
-            "Between two pictures, a spoke can travel almost to where the next one was. The film can't tell the spokes apart."],
-    hint: "Guess first. Then drag the slider to change the speed." },
-  { id: "impostors", num: "Room III", title: "Impostors", room: impostorRoom,
-    lines: ["Sixteen glimpses of a wave. The obvious curve through them is one slow wiggle.",
-            "But the glimpses only say where the wave was at sixteen moments. What it did in between, they cannot say."],
-    hint: "Drag the slider to try waves with more wiggles." },
-  { id: "nyquist", num: "Room IV", title: "The line", room: nyquistRoom,
-    lines: ["A wave with five wiggles, glimpsed at regular moments.",
-            "Glimpse it often enough and the dots can only belong to this wave. Too rarely, and a slower impostor fits them better."],
-    hint: "Guess first. Then drag the slider." },
-  { id: "folding", num: "Room V", title: "Folding", room: foldRoom,
-    lines: ["The camera keeps its pace. The wave gets faster and faster.",
-            "Watch what the glimpses say about its speed."],
-    hint: "Guess first, then watch. Afterwards, drag the slider." },
-  { id: "between", num: "Room VI", title: "Between the dots", room: betweenRoom,
-    lines: ["Thirteen glimpses of a smooth curve, taken often enough.",
-            "Draw what you think happens between them. Then see what the glimpses already knew."],
+  { id: "impostors", num: "Room II", title: "Impostors", term: "aliasing", room: impostorRoom,
+    lines: ["From now on the light flashes twelve times a second. Draw a tap's rhythm as a wave, and every flash leaves a spark on it.",
+            "The sparks only say where the wave was at those moments. A fast wave can pass through the very same sparks as a slow one. The slow story it tells is called an alias."],
+    hint: "Drag the slider to try faster waves. The button shows which wave made the sparks." },
+  { id: "nyquist", num: "Room III", title: "The Nyquist frequency", term: "the ceiling", room: nyquistRoom,
+    lines: ["Twelve flashes a second can follow a wave only up to a point. Below it the sparks tell the truth. Above it they tell a slower story.",
+            "That point is the Nyquist frequency: half the sample rate. The strip below the wave holds every frequency, slow on the left, fast on the right."],
+    hint: "Guess first, then watch. With ♪ on, you hear what the sparks say." },
+  { id: "filter", num: "Room IV", title: "The filter", term: "anti-aliasing", room: filterRoom,
+    lines: ["Real signals are mixtures: here a slow tone and a fast one at once. The fast one is above the Nyquist frequency, so the sparks turn it into a false slow tone.",
+            "Once sampled, the false tone can't be told from a real one. The only cure comes first: a filter that takes out everything too fast, before the light flashes."],
+    hint: "Lower the filter's cutoff with the slider. With ♪ on, you hear both tones." },
+  { id: "between", num: "Room V", title: "Between the dots", term: "reconstruction", room: betweenRoom,
+    lines: ["Thirteen samples of a curve with nothing above the Nyquist frequency.",
+            "Draw what you think happens between them. Then let the filter fill in the rest."],
     hint: "Press and drag across the stage to draw." },
   { id: "epilogue", room: epilogueRoom, epilogue: true },
 ];
@@ -682,9 +759,11 @@ function show(i) {
   $("next").hidden = !!r.epilogue;
   $("next").textContent = ROOMS[i + 1]?.epilogue ? "To the epilogue" : "Next room";
   $("play").hidden = true;
+  $("closer").hidden = !r.title;
+  hush();
   dots.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-current", String(k + 1 === i)));
   if (r.title) {
-    $("cnum").textContent = `${r.num} of ${ROOMS.filter(x => x.title).at(-1).num.split(" ")[1]}`;
+    $("cnum").textContent = `${r.num} of ${ROOMS.filter(x => x.title).at(-1).num.split(" ")[1]}${r.term ? ` · ${r.term}` : ""}`;
     $("ctitle").innerHTML = `<em>${r.title}</em>`;
     $("c1").textContent = r.lines[0]; $("c2").textContent = r.lines[1]; $("chint").innerHTML = r.hint;
     ["c1", "c2", "chint"].forEach(id => $(id).classList.remove("show"));
@@ -718,9 +797,16 @@ cv.addEventListener("pointercancel", lift);
 addEventListener("keydown", e => {
   if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter")) return;
   if (e.target instanceof HTMLInputElement && (e.code === "ArrowLeft" || e.code === "ArrowRight")) return;
-  if (e.code === "ArrowRight" || e.code === "PageDown") go(idx === 0 ? 1 : idx + 1);
+  if (e.code === "KeyL" && ROOMS[idx]?.title) toggleCloser();
+  else if (e.code === "ArrowRight" || e.code === "PageDown") go(idx === 0 ? 1 : idx + 1);
   else if (e.code === "ArrowLeft" || e.code === "PageUp") { if (idx > 1) go(idx - 1); }
 });
+function toggleCloser() {
+  closer = !closer;
+  $("closer").setAttribute("aria-pressed", String(closer));
+  $("closer").firstChild.textContent = closer ? "Look less " : "Look closer ";
+}
+$("closer").addEventListener("click", toggleCloser);
 $("act").addEventListener("click", () => current?.act?.());
 $("begin").addEventListener("click", () => go(1));
 $("next").addEventListener("click", () => go(idx + 1));
@@ -732,18 +818,22 @@ addEventListener("hashchange", () => { const i = ROOMS.findIndex(r => r.id === l
 function loop() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H);
+  beamU = reduceMotion ? null : (performance.now() / 1000 / SWEEP) % 1;
   current?.frame();
   requestAnimationFrame(loop);
 }
 
 // ---------- self-check: the sampling facts the rooms rely on ----------
 {
-  const f = 17, ph = 0.7, N = 16;   // 17 and 15 wiggles fit the same 16 dots as 1
+  const f = 13, ph = 0.7, N = 12;   // 13 and 11 wiggles a second leave the same 12 samples as 1
   for (let k = 0; k < N; k++) {
-    console.assert(Math.abs(Math.sin(TAU * f * k / N + ph) - Math.sin(TAU * 1 * k / N + ph)) < 1e-9, "impostor +");
-    console.assert(Math.abs(Math.sin(TAU * 15 * k / N + Math.PI - ph) - Math.sin(TAU * 1 * k / N + ph)) < 1e-9, "impostor −");
+    console.assert(Math.abs(Math.sin(TAU * f * k / N + ph) - Math.sin(TAU * 1 * k / N + ph)) < 1e-9, "alias +");
+    console.assert(Math.abs(Math.sin(TAU * 11 * k / N + Math.PI - ph) - Math.sin(TAU * 1 * k / N + ph)) < 1e-9, "alias −");
   }
-  // 13 dots rebuild a wave with 4 wiggles exactly between the dots
+  // folding the strip lands every frequency on its alias
+  const map = stripMap({ fmax: 24, fold: 1, y: 0, fN: 6, x0: 0, x1: 1 });
+  for (const g of [2, 7.5, 11, 13.2, 19, 23.9]) console.assert(Math.abs(map(g)[0] - map(Math.abs(g - 12 * Math.round(g / 12)))[0]) < 1e-9, "fold " + g);
+  // 13 samples rebuild a wave with 4 wiggles exactly between the samples
   const x = t => Math.sin(TAU * 4 * t + 0.3), t = 0.123;
   const rebuilt = Array.from({ length: N6 }, (_, k) => x(k / N6) * dirichlet(t - k / N6)).reduce((a, b) => a + b, 0);
   console.assert(Math.abs(rebuilt - x(t)) < 1e-9, "reconstruction");
